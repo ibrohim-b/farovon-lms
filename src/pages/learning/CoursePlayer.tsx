@@ -170,7 +170,7 @@ const CoursePlayer: React.FC = () => {
         return precedingMandatory.some(l => !isCompleted(l.id));
     }, [course, enrollment, isCompleted]);
 
-    const handleMarkComplete = async () => {
+    const handleMarkComplete = async (shouldNavigate = true) => {
         if (!activeLesson || !course || submitting) return;
         setSubmitting(true);
         try {
@@ -188,7 +188,7 @@ const CoursePlayer: React.FC = () => {
             if (progress === 100 || (isLast && completed_lessons.includes(activeLesson.id))) {
                 toast.success('🎉 Course completed! Congratulations!');
                 setCourseComplete(true);
-            } else {
+            } else if (shouldNavigate) {
                 const currentIdx = flat.findIndex(l => l.id === activeLesson.id);
                 if (currentIdx < flat.length - 1) {
                     setActiveLesson(flat[currentIdx + 1]);
@@ -217,12 +217,12 @@ const CoursePlayer: React.FC = () => {
             const required = activeLesson.content_data.pass_percentage ?? course?.pass_percentage ?? 80;
             if (pct >= required) {
                 toast.success(`Passed with ${pct}%! 🎉`);
-                handleMarkComplete();
+                handleMarkComplete(false);
             } else {
                 toast.error(`${pct}% — need ${required}% to pass. Try again!`);
             }
         } else {
-            handleMarkComplete();
+            handleMarkComplete(false);
         }
     };
 
@@ -312,8 +312,8 @@ const CoursePlayer: React.FC = () => {
                                                     disabled={locked}
                                                     onClick={() => { if (!locked) setActiveLesson(les); }}
                                                     className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left transition-all ${active ? 'bg-indigo-600 text-white'
-                                                            : locked ? 'opacity-40 cursor-not-allowed text-gray-400'
-                                                                : 'hover:bg-gray-50 text-gray-700'
+                                                        : locked ? 'opacity-40 cursor-not-allowed text-gray-400'
+                                                            : 'hover:bg-gray-50 text-gray-700'
                                                         }`}
                                                 >
                                                     {/* Status icon */}
@@ -496,9 +496,9 @@ const CoursePlayer: React.FC = () => {
                                                                         className={`w-full flex items-center gap-4 px-5 py-3.5 rounded-2xl border transition-all text-left ${ring}`}
                                                                     >
                                                                         <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${isSubmitted && correct ? 'bg-green-500 border-green-500 text-white'
-                                                                                : isSubmitted && sel ? 'bg-red-500 border-red-500 text-white'
-                                                                                    : sel ? 'bg-indigo-500 border-indigo-500 text-white'
-                                                                                        : 'border-gray-300 bg-white'
+                                                                            : isSubmitted && sel ? 'bg-red-500 border-red-500 text-white'
+                                                                                : sel ? 'bg-indigo-500 border-indigo-500 text-white'
+                                                                                    : 'border-gray-300 bg-white'
                                                                             }`}>
                                                                             {isSubmitted && correct && <FaCheck size={8} />}
                                                                             {isSubmitted && sel && !correct && <FaTimes size={8} />}
@@ -582,18 +582,35 @@ const CoursePlayer: React.FC = () => {
                             })()}
 
                             {isCompleted(activeLesson.id) ? (
-                                <span className="flex items-center gap-2 text-green-600 font-bold px-5 py-2.5 bg-green-50 rounded-xl text-sm">
-                                    <FaCheckCircle /> Completed
-                                </span>
+                                <div className="flex items-center gap-3">
+                                    <span className="flex items-center gap-2 text-green-600 font-bold px-5 py-2.5 bg-green-50 rounded-xl text-sm">
+                                        <FaCheckCircle /> Completed
+                                    </span>
+                                    {(() => {
+                                        const idx = flat.findIndex(l => l.id === activeLesson.id);
+                                        return idx < flat.length - 1 && (
+                                            <button
+                                                onClick={() => setActiveLesson(flat[idx + 1])}
+                                                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition-all"
+                                            >
+                                                Next Lesson →
+                                            </button>
+                                        );
+                                    })()}
+                                </div>
                             ) : (
-                                !(activeLesson.type === 'QUIZ' || activeLesson.type === 'EXAM') && (
+                                (submitted || !(activeLesson.type === 'QUIZ' || activeLesson.type === 'EXAM')) ? (
                                     <button
-                                        onClick={handleMarkComplete}
+                                        onClick={() => handleMarkComplete(true)}
                                         disabled={submitting}
                                         className="flex items-center gap-2 px-7 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-md shadow-indigo-200 transition-all"
                                     >
-                                        {submitting ? 'Saving...' : 'Mark Complete & Continue →'}
+                                        {submitting ? 'Saving...' : submitted ? 'Continue to Next Lesson →' : 'Mark Complete & Continue →'}
                                     </button>
+                                ) : (
+                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 border-2 border-gray-100 py-2 rounded-xl">
+                                        Complete lesson content to proceed
+                                    </span>
                                 )
                             )}
                         </div>

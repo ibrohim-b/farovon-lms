@@ -12,6 +12,7 @@ import CourseManagement from '../pages/course-builder/CourseManagement';
 import CourseEditor from '../pages/course-builder/CourseEditor';
 import CoursePreview from '../pages/course-builder/CoursePreview';
 import CoursePlayer from '../pages/learning/CoursePlayer';
+import Analytics from '../pages/admin/Analytics';
 
 const NotFound = () => <div className="p-8 text-center text-2xl">404 - Page Not Found</div>;
 
@@ -38,6 +39,7 @@ const AppRoutes = () => {
 
                 {/* Admin Specific Routes */}
                 <Route path="/admin/users" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR']}><UsersManagement /></ProtectedRoute>} />
+                <Route path="/admin/analytics" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR']}><Analytics /></ProtectedRoute>} />
 
                 <Route path="*" element={<NotFound />} />
             </Routes>

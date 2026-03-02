@@ -26,14 +26,14 @@ const Sidebar: React.FC = () => {
         { to: '/courses', icon: <FaBook />, label: 'Manage Courses' },
         { to: '/students', icon: <FaUsers />, label: 'Students' },
         { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
-        { to: '/admin/reports', icon: <FaChartBar />, label: 'Reports' },
+        { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
     ];
 
     const adminLinks = [
         { to: '/', icon: <FaHome />, label: 'Dashboard' },
         { to: '/courses', icon: <FaBook />, label: 'All Courses' },
         { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
-        { to: '/admin/reports', icon: <FaChartBar />, label: 'Reports' },
+        { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
         { to: '/admin/settings', icon: <FaCog />, label: 'Settings' },
     ];
 

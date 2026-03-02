@@ -6,7 +6,7 @@ import Button from '../../components/common/Button';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { toast } from 'react-toastify';
-import { FaBookOpen, FaGraduationCap, FaLock, FaUserFriends, FaEdit, FaLayerGroup } from 'react-icons/fa';
+import { FaBookOpen, FaGraduationCap, FaLock, FaUserFriends, FaEdit, FaLayerGroup, FaCheckCircle } from 'react-icons/fa';
 
 interface Module { id: number; lessons: any[]; }
 interface Enrollment { progress: number; completed_lessons: number[]; is_mandatory: boolean; }
@@ -129,6 +129,13 @@ const CoursesList: React.FC = () => {
                                         <span className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full bg-red-500 text-white">
                                             <FaLock size={9} /> Required
                                         </span>
+                                    )}
+                                    {progress === 100 && (
+                                        <div className="absolute inset-0 bg-green-600/10 flex items-center justify-center backdrop-blur-[1px]">
+                                            <div className="bg-green-500 text-white px-4 py-2 rounded-full flex items-center gap-2 shadow-xl scale-110 border-2 border-white/50">
+                                                <FaCheckCircle /> <span className="text-xs font-black uppercase tracking-widest">Completed</span>
+                                            </div>
+                                        </div>
                                     )}
                                     {/* Progress overlay */}
                                     {enrolled && (
