@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
+import datetime
 from backend.database import get_db
 from backend.models import User, Course, Module, Lesson, Enrollment
 from backend.schemas.course import CourseOut, CourseCreate, CourseUpdate, AssignRequest
@@ -13,16 +14,18 @@ async def get_courses(current_user: User = Depends(get_current_user), db: Sessio
     if current_user.role.value in ["ADMIN", "HR"]:
         courses = db.query(Course).all()
     elif current_user.role.value == "MENTOR":
-        # Mentors see all PUBLISHED or their own
         courses = db.query(Course).filter((Course.status == "PUBLISHED") | (Course.author_id == current_user.id)).all()
     else:
         courses = db.query(Course).filter(Course.status == "PUBLISHED").all()
-        
-    # Attach enrollment info
+
     for c in courses:
         enrollment = db.query(Enrollment).filter(Enrollment.course_id == c.id, Enrollment.user_id == current_user.id).first()
         c.current_user_enrollment = enrollment
-        
+        # Sort modules and lessons by order_index
+        c.modules.sort(key=lambda m: m.order_index)
+        for m in c.modules:
+            m.lessons.sort(key=lambda l: l.order_index)
+
     return courses
 
 @router.post("/", response_model=CourseOut)
@@ -63,9 +66,13 @@ async def get_course(course_id: int, current_user: User = Depends(get_current_us
     course = db.query(Course).filter(Course.id == course_id).first()
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
-        
+
     enrollment = db.query(Enrollment).filter(Enrollment.course_id == course_id, Enrollment.user_id == current_user.id).first()
     course.current_user_enrollment = enrollment
+    # Sort modules and lessons
+    course.modules.sort(key=lambda m: m.order_index)
+    for m in course.modules:
+        m.lessons.sort(key=lambda l: l.order_index)
     return course
 
 @router.put("/{course_id}", response_model=CourseOut)
@@ -163,3 +170,34 @@ async def enroll_course(course_id: int, current_user: User = Depends(get_current
     db.add(new_enrollment)
     db.commit()
     return {"status": "enrolled"}
+
+@router.post("/{course_id}/lessons/{lesson_id}/complete")
+async def complete_lesson(course_id: int, lesson_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    enrollment = db.query(Enrollment).filter(Enrollment.course_id == course_id, Enrollment.user_id == current_user.id).first()
+    if not enrollment:
+        raise HTTPException(status_code=403, detail="Not enrolled in this course")
+        
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+        
+    if not enrollment.completed_lessons:
+        enrollment.completed_lessons = []
+        
+    completed = list(enrollment.completed_lessons)
+    if lesson_id not in completed:
+        completed.append(lesson_id)
+        enrollment.completed_lessons = completed
+        
+        # Calculate new progress
+        total_lessons = sum([len(m.lessons) for m in course.modules])
+        if total_lessons > 0:
+            enrollment.progress = int((len(completed) / total_lessons) * 100)
+            
+        if enrollment.progress == 100:
+            enrollment.completed_at = datetime.datetime.utcnow()
+            
+        db.commit()
+        db.refresh(enrollment)
+        
+    return {"status": "success", "progress": enrollment.progress, "completed_lessons": enrollment.completed_lessons}

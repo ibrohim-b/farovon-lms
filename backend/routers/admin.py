@@ -5,7 +5,7 @@ from backend.database import get_db
 from backend.models import User, Enrollment
 from backend.schemas.user import UserOut, UserCreate, UserUpdate
 from backend.schemas.course import AssignRequest, EnrollmentOut
-from backend.deps import require_role, get_password_hash
+from backend.deps import require_role, get_password_hash, get_current_user
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -25,6 +25,7 @@ async def create_user(user_in: UserCreate, db: Session = Depends(get_db), curren
     
     new_user = User(**user_data)
     db.add(new_user)
+    db.commit()
     db.refresh(new_user)
     return new_user
 
@@ -63,7 +64,7 @@ async def delete_user(user_id: str, db: Session = Depends(get_db), current_user:
 async def assign_course(req: AssignRequest, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR", "MENTOR"]))):
     existing = db.query(Enrollment).filter(Enrollment.user_id == req.user_id, Enrollment.course_id == req.course_id).first()
     if existing:
-        existing.is_mandatory = True
+        existing.is_mandatory = req.is_mandatory
         existing.assigned_by = current_user.id
         db.commit()
         db.refresh(existing)
@@ -72,10 +73,23 @@ async def assign_course(req: AssignRequest, db: Session = Depends(get_db), curre
     new_enrollment = Enrollment(
         user_id=req.user_id,
         course_id=req.course_id,
-        is_mandatory=True,
+        is_mandatory=req.is_mandatory,
         assigned_by=current_user.id
     )
     db.add(new_enrollment)
     db.commit()
     db.refresh(new_enrollment)
     return new_enrollment
+
+@router.delete("/assign")
+async def unassign_course(user_id: str, course_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR", "MENTOR"]))):
+    enrollment = db.query(Enrollment).filter(Enrollment.user_id == user_id, Enrollment.course_id == course_id).first()
+    if not enrollment:
+        raise HTTPException(status_code=404, detail="Enrollment not found")
+    db.delete(enrollment)
+    db.commit()
+    return {"status": "unassigned"}
+
+@router.get("/courses/{course_id}/enrollments", response_model=List[EnrollmentOut])
+async def get_course_enrollments(course_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR", "MENTOR"]))):
+    return db.query(Enrollment).filter(Enrollment.course_id == course_id).all()

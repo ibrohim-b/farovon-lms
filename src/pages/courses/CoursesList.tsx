@@ -1,113 +1,204 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import MainLayout from '../../components/layout/MainLayout';
 import Card from '../../components/common/Card';
 import Button from '../../components/common/Button';
-import Badge from '../../components/common/Badge';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { toast } from 'react-toastify';
-import { FaBookOpen, FaClock, FaStar } from 'react-icons/fa';
+import { FaBookOpen, FaGraduationCap, FaLock, FaUserFriends, FaEdit, FaLayerGroup } from 'react-icons/fa';
+
+interface Module { id: number; lessons: any[]; }
+interface Enrollment { progress: number; completed_lessons: number[]; is_mandatory: boolean; }
 
 interface Course {
     id: number;
     title: string;
     description: string;
+    status: string;
     author_id: string;
-    current_user_enrollment?: any;
+    audience_tags: string[];
+    cover_image_url?: string | null;
+    pass_percentage?: number;
+    modules?: Module[];
+    current_user_enrollment?: Enrollment | null;
 }
+
+const STATUS_COLORS: Record<string, string> = {
+    PUBLISHED: 'bg-green-100 text-green-700',
+    DRAFT: 'bg-amber-100 text-amber-700',
+    ARCHIVED: 'bg-gray-100 text-gray-500',
+};
 
 const CoursesList: React.FC = () => {
     const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
+    const [enrolling, setEnrolling] = useState<number | null>(null);
     const { user } = useAuth();
+    const navigate = useNavigate();
 
-    useEffect(() => {
-        fetchCourses();
-    }, []);
+    useEffect(() => { fetchCourses(); }, []);
 
     const fetchCourses = async () => {
         try {
             const res = await api.get('/courses');
             setCourses(res.data);
-        } catch (error) {
-            console.error('Failed to load courses', error);
+        } catch {
             toast.error('Failed to load courses.');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleEnroll = async (courseId: number) => {
+    const handleEnroll = async (course: Course) => {
+        setEnrolling(course.id);
         try {
-            await api.post(`/courses/${courseId}/enroll`);
-            toast.success('Successfully enrolled!');
-            fetchCourses(); // refresh
-        } catch (error: any) {
-            toast.error(error.response?.data?.detail || 'Enrollment failed.');
+            await api.post(`/courses/${course.id}/enroll`);
+            toast.success(`Enrolled in "${course.title}"!`);
+            navigate(`/courses/${course.id}/learn`);
+        } catch (e: any) {
+            toast.error(e.response?.data?.detail || 'Enrollment failed.');
+            setEnrolling(null);
         }
     };
 
-    const isEnrolled = (course: Course) => {
-        return !!course.current_user_enrollment;
-    };
+    const isStaff = !['EMPLOYEE', 'INTERN'].includes(user?.role ?? '');
 
-    if (loading) return <MainLayout><div className="p-8 text-center text-gray-500">Loading courses...</div></MainLayout>;
+    const totalLessons = (course: Course) =>
+        course.modules?.reduce((sum, m) => sum + (m.lessons?.length ?? 0), 0) ?? 0;
+
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="flex items-center justify-center h-64">
+                    <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                </div>
+            </MainLayout>
+        );
+    }
 
     return (
         <MainLayout>
-            <div className="flex justify-between items-center mb-6">
+            {/* Header */}
+            <div className="flex justify-between items-start mb-8">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Course Library</h1>
-                    <p className="text-gray-500 text-sm mt-1">Browse and enroll in available training programs.</p>
+                    <h1 className="text-3xl font-black text-gray-900">Course Library</h1>
+                    <p className="text-gray-500 mt-1 text-sm">Browse and enroll in available training programs.</p>
                 </div>
-                {user?.role !== 'EMPLOYEE' && user?.role !== 'INTERN' && (
-                    <Button variant="outline">Create New Course</Button>
+                {isStaff && (
+                    <Button variant="primary" onClick={() => navigate('/manage/courses')} className="shadow-lg shadow-blue-100 shrink-0">
+                        Manage Courses →
+                    </Button>
                 )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {courses.map((course) => (
-                    <Card key={course.id} hoverable className="flex flex-col h-full">
-                        {/* Thumbnail Placeholder */}
-                        <div className="h-40 bg-gradient-to-r from-blue-100 to-blue-200 flex items-center justify-center text-blue-500">
-                            <FaBookOpen size={48} className="opacity-50" />
-                        </div>
+            {courses.length === 0 ? (
+                <div className="text-center py-24 text-gray-400">
+                    <FaGraduationCap size={64} className="mx-auto mb-4 opacity-20" />
+                    <p className="text-lg font-medium">No courses available yet.</p>
+                    {isStaff && <p className="text-sm mt-2">Create the first course in <button onClick={() => navigate('/manage/courses')} className="text-indigo-500 font-semibold underline">Course Management</button>.</p>}
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {courses.map(course => {
+                        const enrolled = !!course.current_user_enrollment;
+                        const progress = course.current_user_enrollment?.progress ?? 0;
+                        const lessons = totalLessons(course);
+                        const modules = course.modules?.length ?? 0;
+                        const mandatory = course.current_user_enrollment?.is_mandatory;
+                        const isMine = course.author_id === user?.id;
 
-                        <div className="p-5 flex flex-col flex-1">
-                            <div className="flex justify-between items-start mb-2">
-                                <Badge variant={isEnrolled(course) ? 'success' : 'gray'}>
-                                    {isEnrolled(course) ? 'Enrolled' : 'Available'}
-                                </Badge>
-                                <div className="flex items-center text-yellow-500 text-sm font-medium">
-                                    <FaStar className="mr-1" /> 4.8
-                                </div>
-                            </div>
-
-                            <h3 className="text-lg font-bold text-gray-900 mb-2 line-clamp-2">{course.title}</h3>
-                            <p className="text-sm text-gray-600 mb-4 flex-1 line-clamp-3">{course.description}</p>
-
-                            <div className="flex items-center text-xs text-gray-500 mb-4 space-x-4">
-                                <span className="flex items-center"><FaClock className="mr-1" /> 2h 30m</span>
-                                <span className="flex items-center"><FaBookOpen className="mr-1" /> 5 Lessons</span>
-                            </div>
-
-                            {isEnrolled(course) ? (
-                                <Button variant="primary" fullWidth className="mt-auto">Continue Learning</Button>
-                            ) : (
-                                <Button
-                                    variant="outline"
-                                    fullWidth
-                                    className="mt-auto block"
-                                    onClick={() => handleEnroll(course.id)}
-                                    disabled={user?.role !== 'EMPLOYEE' && user?.role !== 'INTERN'}
+                        return (
+                            <Card key={course.id} hoverable className="flex flex-col overflow-hidden p-0">
+                                {/* Thumbnail */}
+                                <div
+                                    className="h-44 relative flex items-center justify-center bg-gradient-to-br from-indigo-500 to-blue-600 overflow-hidden"
+                                    style={course.cover_image_url ? {
+                                        backgroundImage: `url(${course.cover_image_url})`,
+                                        backgroundSize: 'cover', backgroundPosition: 'center'
+                                    } : {}}
                                 >
-                                    {user?.role === 'EMPLOYEE' || user?.role === 'INTERN' ? 'Enroll Now' : 'View Course'}
-                                </Button>
-                            )}
-                        </div>
-                    </Card>
-                ))}
-            </div>
+                                    {!course.cover_image_url && (
+                                        <FaGraduationCap size={56} className="text-white/30" />
+                                    )}
+                                    {/* Status badge */}
+                                    <span className={`absolute top-3 left-3 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full ${STATUS_COLORS[course.status] ?? STATUS_COLORS.DRAFT}`}>
+                                        {course.status}
+                                    </span>
+                                    {mandatory && (
+                                        <span className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full bg-red-500 text-white">
+                                            <FaLock size={9} /> Required
+                                        </span>
+                                    )}
+                                    {/* Progress overlay */}
+                                    {enrolled && (
+                                        <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-white/20">
+                                            <div className="h-full bg-green-400 transition-all duration-700" style={{ width: `${progress}%` }} />
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Card body */}
+                                <div className="flex flex-col flex-1 p-5">
+                                    <h3 className="font-bold text-gray-900 text-lg leading-snug mb-2 line-clamp-2">
+                                        {course.title}
+                                    </h3>
+                                    <p className="text-sm text-gray-500 line-clamp-2 flex-1 mb-4">{course.description}</p>
+
+                                    {/* Stats row */}
+                                    <div className="flex items-center gap-4 text-xs font-semibold text-gray-400 mb-4">
+                                        <span className="flex items-center gap-1.5">
+                                            <FaLayerGroup size={11} /> {modules} {modules === 1 ? 'module' : 'modules'}
+                                        </span>
+                                        <span className="flex items-center gap-1.5">
+                                            <FaBookOpen size={11} /> {lessons} {lessons === 1 ? 'lesson' : 'lessons'}
+                                        </span>
+                                        {enrolled && (
+                                            <span className="ml-auto font-bold text-indigo-500">{progress}% done</span>
+                                        )}
+                                    </div>
+
+                                    {/* Audience tags */}
+                                    {(course.audience_tags?.length ?? 0) > 0 && (
+                                        <div className="flex flex-wrap gap-1 mb-4">
+                                            {course.audience_tags.slice(0, 3).map(t => (
+                                                <span key={t} className="px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-[11px] font-semibold">{t}</span>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {/* Action */}
+                                    {enrolled ? (
+                                        <Button variant="primary" fullWidth onClick={() => navigate(`/courses/${course.id}/learn`)}>
+                                            {progress === 100 ? '✓ Review Course' : 'Continue Learning →'}
+                                        </Button>
+                                    ) : isStaff ? (
+                                        <div className="flex gap-2">
+                                            {isMine && (
+                                                <Button variant="outline" fullWidth onClick={() => navigate(`/courses/${course.id}/edit`)}>
+                                                    <FaEdit className="mr-1.5" size={12} /> Edit
+                                                </Button>
+                                            )}
+                                            <Button variant="outline" fullWidth onClick={() => navigate(`/courses/${course.id}/preview`)}>
+                                                <FaUserFriends className="mr-1.5" size={12} /> Preview
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <Button
+                                            variant="outline"
+                                            fullWidth
+                                            onClick={() => handleEnroll(course)}
+                                            disabled={enrolling === course.id}
+                                        >
+                                            {enrolling === course.id ? 'Enrolling...' : 'Enroll Now →'}
+                                        </Button>
+                                    )}
+                                </div>
+                            </Card>
+                        );
+                    })}
+                </div>
+            )}
         </MainLayout>
     );
 };

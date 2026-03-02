@@ -28,7 +28,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             const token = localStorage.getItem('token');
             if (token) {
                 try {
-                    const res = await api.get('/users/me');
+                    const res = await api.get('/me');
                     setUser(res.data);
                 } catch (error) {
                     console.error('Failed to fetch user:', error);
@@ -43,7 +43,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     const login = async (token: string) => {
         localStorage.setItem('token', token);
-        const res = await api.get('/users/me');
+        const res = await api.get('/me');
         setUser(res.data);
     };
 

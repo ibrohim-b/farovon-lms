@@ -43,6 +43,7 @@ class Course(Base):
     author_id = Column(String, ForeignKey("users.id"))
     status = Column(Enum(StatusEnum), default=StatusEnum.DRAFT)
     audience_tags = Column(JSON) # Array of Strings
+    pass_percentage = Column(Integer, default=80, nullable=True) # Qualification pass threshold
 
     author = relationship("User")
     modules = relationship("Module", back_populates="course", cascade="all, delete-orphan")
@@ -80,6 +81,7 @@ class Enrollment(Base):
     is_mandatory = Column(Boolean, default=False)
     assigned_by = Column(String, ForeignKey("users.id"), nullable=True) # nullable means self-enrollment
     progress = Column(Integer, default=0) # 0-100
+    completed_lessons = Column(JSON, default=list) # Array of lesson IDs
     completed_at = Column(DateTime, nullable=True)
 
     user = relationship("User", foreign_keys=[user_id])

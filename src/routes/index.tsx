@@ -10,6 +10,8 @@ import UsersManagement from '../pages/admin/UsersManagement';
 import TeacherStudents from '../pages/teacher/TeacherStudents';
 import CourseManagement from '../pages/course-builder/CourseManagement';
 import CourseEditor from '../pages/course-builder/CourseEditor';
+import CoursePreview from '../pages/course-builder/CoursePreview';
+import CoursePlayer from '../pages/learning/CoursePlayer';
 
 const NotFound = () => <div className="p-8 text-center text-2xl">404 - Page Not Found</div>;
 
@@ -22,6 +24,8 @@ const AppRoutes = () => {
                 {/* Protected Routes - All Roles */}
                 <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                 <Route path="/courses" element={<ProtectedRoute><CoursesList /></ProtectedRoute>} />
+                <Route path="/courses/:id/learn" element={<ProtectedRoute><CoursePlayer /></ProtectedRoute>} />
+                <Route path="/courses/:id/preview" element={<ProtectedRoute><CoursePreview /></ProtectedRoute>} />
 
                 {/* Student Specific Routes */}
                 <Route path="/rewards" element={<ProtectedRoute roles={['EMPLOYEE', 'INTERN']}><RewardsExchange /></ProtectedRoute>} />

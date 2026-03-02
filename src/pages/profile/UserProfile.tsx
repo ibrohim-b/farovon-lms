@@ -17,7 +17,7 @@ const UserProfile: React.FC = () => {
                 <Card className="overflow-hidden">
                     <div className="h-32 bg-gradient-to-r from-blue-500 to-indigo-600"></div>
                     <div className="px-8 pb-8 relative">
-                        <div className="absolute -top-16 bg-white p-2 rounded-full shadow-lg">
+                        <div className="absolute -top-32 bg-white p-2 rounded-full shadow-lg">
                             <FaUserCircle size={100} className="text-gray-300" />
                         </div>
 

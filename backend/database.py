@@ -19,7 +19,7 @@ def get_db():
         db.close()
 
 def seed_db():
-    from backend.models import User, RoleEnum
+    from backend.models import User, RoleEnum, Course, StatusEnum, Module, Lesson, LessonTypeEnum
     from backend.deps import get_password_hash
     db = SessionLocal()
     try:
@@ -36,7 +36,74 @@ def seed_db():
             db.add_all(seed_users)
             db.commit()
             print("Database seeded with initial users (password: 'password').")
+
+        course_count = db.query(Course).count()
+        if course_count == 0:
+            sample_questions = [
+                {"id": "q1", "question": "What is the primary purpose of the onboarding program?", "options": ["To complete paperwork", "To integrate into the company culture and tools", "To choose your job role", "To meet HR only"], "correct": 1},
+                {"id": "q2", "question": "Which tool does Farovon use for project management?", "options": ["Trello", "Asana", "Jira", "Basecamp"], "correct": 2},
+                {"id": "q3", "question": "What should you do if you have a question about company policy?", "options": ["Figure it out yourself", "Ask your mentor or HR", "Search online", "Ignore it"], "correct": 1},
+            ]
+
+            # General onboarding for everyone
+            general_course = Course(
+                title="General Onboarding Program",
+                description="Welcome to Farovon! This mandatory onboarding course covers company culture, tools, and key policies every new team member must complete.",
+                author_id="hr1",
+                status=StatusEnum.PUBLISHED,
+                audience_tags=["ALL", "ONBOARDING"],
+                cover_image_url=None,
+                pass_percentage=70,
+            )
+            db.add(general_course)
+            db.flush()
+
+            m1 = Module(title="Welcome & Company Culture", order_index=0, course_id=general_course.id)
+            db.add(m1)
+            db.flush()
+            db.add(Lesson(title="Welcome Video from CEO", order_index=0, type=LessonTypeEnum.VIDEO, is_mandatory=True,
+                content_data={"type": "video", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}, module_id=m1.id))
+            db.add(Lesson(title="Our Values & Mission", order_index=1, type=LessonTypeEnum.ARTICLE, is_mandatory=False,
+                content_data={"type": "article", "text": "# Our Mission\n\nFarovon is dedicated to empowering teams through continuous learning and development.\n\n## Our Core Values\n\n- **Excellence** — We strive for the highest quality in everything we do\n- **Collaboration** — We work together as one team\n- **Growth** — We invest in the development of every team member\n\n## What to Expect\n\nDuring your first weeks, you will meet your team, get set up with our tools, and complete this onboarding program."}, module_id=m1.id))
+
+            m2 = Module(title="Tools & Processes", order_index=1, course_id=general_course.id)
+            db.add(m2)
+            db.flush()
+            db.add(Lesson(title="Company Tools Overview", order_index=0, type=LessonTypeEnum.ARTICLE, is_mandatory=True,
+                content_data={"type": "article", "text": "# Company Tools\n\nHere are the key tools you'll use every day:\n\n## Communication\n- **Slack** — Primary messaging platform.\n- **Email** — For formal communication.\n\n## Project Management\n- **Jira** — Track tasks, sprints, and project progress.\n\n## Documentation\n- **Notion** — Company wiki and runbooks.\n- **Google Drive** — File storage and collaboration.\n\nYour IT manager will send account invitations on your first day."}, module_id=m2.id))
+            db.add(Lesson(title="Onboarding Knowledge Check", order_index=1, type=LessonTypeEnum.QUIZ, is_mandatory=True,
+                content_data={"type": "quiz", "questions": sample_questions}, module_id=m2.id))
+
+            m3 = Module(title="Final Assessment", order_index=2, course_id=general_course.id)
+            db.add(m3)
+            db.flush()
+            db.add(Lesson(title="Onboarding Certification Exam", order_index=0, type=LessonTypeEnum.EXAM, is_mandatory=True,
+                content_data={"type": "exam", "questions": sample_questions, "pass_percentage": 70}, module_id=m3.id))
+
+            # Intern-specific onboarding
+            intern_course = Course(
+                title="Intern Onboarding Bootcamp",
+                description="A focused 2-week bootcamp designed specifically for new interns. Covers department structure, mentorship program, and your first 30-day roadmap.",
+                author_id="mentor1",
+                status=StatusEnum.PUBLISHED,
+                audience_tags=["INTERN", "ONBOARDING"],
+                cover_image_url=None,
+                pass_percentage=70,
+            )
+            db.add(intern_course)
+            db.flush()
+
+            im1 = Module(title="Your First Week", order_index=0, course_id=intern_course.id)
+            db.add(im1)
+            db.flush()
+            db.add(Lesson(title="Meet Your Mentor", order_index=0, type=LessonTypeEnum.ARTICLE, is_mandatory=True,
+                content_data={"type": "article", "text": "# Meet Your Mentor\n\nYou'll be paired with a senior mentor for the duration of your internship.\n\n## What Your Mentor Does\n\n- Answers your questions about processes and tools\n- Reviews your work and provides feedback\n- Meets with you weekly to track your progress"}, module_id=im1.id))
+
+            db.commit()
+            print("Database seeded with sample onboarding courses.")
     except Exception as e:
         print(f"Error seeding database: {e}")
+        db.rollback()
     finally:
         db.close()
+

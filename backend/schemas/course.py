@@ -35,6 +35,7 @@ class CourseBase(BaseModel):
     cover_image_url: Optional[str] = None
     status: str = "DRAFT"
     audience_tags: List[str] = []
+    pass_percentage: Optional[int] = 80
 
 class CourseCreate(CourseBase):
     modules: Optional[List[ModuleCreate]] = None
@@ -45,6 +46,7 @@ class CourseUpdate(BaseModel):
     cover_image_url: Optional[str] = None
     status: Optional[str] = None
     audience_tags: Optional[List[str]] = None
+    pass_percentage: Optional[int] = None
     modules: Optional[List[ModuleCreate]] = None
 
 class EnrollmentOut(BaseModel):
@@ -53,6 +55,7 @@ class EnrollmentOut(BaseModel):
     is_mandatory: bool
     assigned_by: Optional[str] = None
     progress: int
+    completed_lessons: List[int] = []
     model_config = ConfigDict(from_attributes=True)
 
 class CourseOut(CourseBase):
@@ -65,3 +68,4 @@ class CourseOut(CourseBase):
 class AssignRequest(BaseModel):
     user_id: str
     course_id: int
+    is_mandatory: bool = True
