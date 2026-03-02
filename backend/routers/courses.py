@@ -1,0 +1,165 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from typing import List
+from backend.database import get_db
+from backend.models import User, Course, Module, Lesson, Enrollment
+from backend.schemas.course import CourseOut, CourseCreate, CourseUpdate, AssignRequest
+from backend.deps import get_current_user, require_role
+
+router = APIRouter(prefix="/courses", tags=["courses"])
+
+@router.get("/", response_model=List[CourseOut])
+async def get_courses(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role.value in ["ADMIN", "HR"]:
+        courses = db.query(Course).all()
+    elif current_user.role.value == "MENTOR":
+        # Mentors see all PUBLISHED or their own
+        courses = db.query(Course).filter((Course.status == "PUBLISHED") | (Course.author_id == current_user.id)).all()
+    else:
+        courses = db.query(Course).filter(Course.status == "PUBLISHED").all()
+        
+    # Attach enrollment info
+    for c in courses:
+        enrollment = db.query(Enrollment).filter(Enrollment.course_id == c.id, Enrollment.user_id == current_user.id).first()
+        c.current_user_enrollment = enrollment
+        
+    return courses
+
+@router.post("/", response_model=CourseOut)
+async def create_course(course_data: CourseCreate, current_user: User = Depends(require_role(["ADMIN", "HR", "MENTOR"])), db: Session = Depends(get_db)):
+    new_course = Course(
+        title=course_data.title,
+        description=course_data.description,
+        cover_image_url=course_data.cover_image_url,
+        status=course_data.status,
+        audience_tags=course_data.audience_tags,
+        author_id=current_user.id
+    )
+    db.add(new_course)
+    db.flush()
+    
+    if course_data.modules:
+        for m_data in course_data.modules:
+            new_module = Module(title=m_data.title, order_index=m_data.order_index, course_id=new_course.id)
+            db.add(new_module)
+            db.flush()
+            for l_data in m_data.lessons:
+                new_lesson = Lesson(
+                    title=l_data.title,
+                    order_index=l_data.order_index,
+                    type=l_data.type,
+                    is_mandatory=l_data.is_mandatory,
+                    content_data=l_data.content_data,
+                    module_id=new_module.id
+                )
+                db.add(new_lesson)
+    
+    db.commit()
+    db.refresh(new_course)
+    return new_course
+
+@router.get("/{course_id}", response_model=CourseOut)
+async def get_course(course_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+        
+    enrollment = db.query(Enrollment).filter(Enrollment.course_id == course_id, Enrollment.user_id == current_user.id).first()
+    course.current_user_enrollment = enrollment
+    return course
+
+@router.put("/{course_id}", response_model=CourseOut)
+async def update_course(course_id: int, course_data: CourseUpdate, current_user: User = Depends(require_role(["ADMIN", "HR", "MENTOR"])), db: Session = Depends(get_db)):
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+        
+    if current_user.role.value == "MENTOR" and course.author_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Cannot edit courses created by other mentors")
+        
+    # Simple recursive update for demo
+    for key, value in course_data.model_dump(exclude={"modules"}, exclude_unset=True).items():
+        setattr(course, key, value)
+        
+    if course_data.modules is not None:
+        # Clear and recreate for simplicity in this demo refactor
+        for m in course.modules:
+            db.delete(m)
+        db.flush()
+        for m_data in course_data.modules:
+            new_module = Module(title=m_data.title, order_index=m_data.order_index, course_id=course.id)
+            db.add(new_module)
+            db.flush()
+            for l_data in m_data.lessons:
+                new_lesson = Lesson(
+                    title=l_data.title,
+                    order_index=l_data.order_index,
+                    type=l_data.type,
+                    is_mandatory=l_data.is_mandatory,
+                    content_data=l_data.content_data,
+                    module_id=new_module.id
+                )
+                db.add(new_lesson)
+                
+    db.commit()
+    db.refresh(course)
+    return course
+
+@router.post("/{course_id}/duplicate")
+async def duplicate_course(course_id: int, current_user: User = Depends(require_role(["ADMIN", "HR", "MENTOR"])), db: Session = Depends(get_db)):
+    source = db.query(Course).filter(Course.id == course_id).first()
+    if not source:
+        raise HTTPException(status_code=404, detail="Course not found")
+        
+    new_course = Course(
+        title=f"Copy of {source.title}",
+        description=source.description,
+        cover_image_url=source.cover_image_url,
+        status="DRAFT",
+        audience_tags=source.audience_tags,
+        author_id=current_user.id
+    )
+    db.add(new_course)
+    db.flush()
+    
+    for m in source.modules:
+        new_module = Module(title=m.title, order_index=m.order_index, course_id=new_course.id)
+        db.add(new_module)
+        db.flush()
+        for l in m.lessons:
+            new_lesson = Lesson(
+                title=l.title,
+                order_index=l.order_index,
+                type=l.type,
+                is_mandatory=l.is_mandatory,
+                content_data=l.content_data,
+                module_id=new_module.id
+            )
+            db.add(new_lesson)
+            
+    db.commit()
+    return {"id": new_course.id, "status": "copied"}
+
+@router.delete("/{course_id}")
+async def delete_course(course_id: int, current_user: User = Depends(require_role(["ADMIN", "HR", "MENTOR"])), db: Session = Depends(get_db)):
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+        
+    if current_user.role.value == "MENTOR" and course.author_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Cannot delete other mentors' courses")
+        
+    db.delete(course)
+    db.commit()
+    return {"status": "deleted"}
+
+@router.post("/{course_id}/enroll")
+async def enroll_course(course_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    existing = db.query(Enrollment).filter(Enrollment.course_id == course_id, Enrollment.user_id == current_user.id).first()
+    if existing:
+        return {"status": "already enrolled"}
+        
+    new_enrollment = Enrollment(user_id=current_user.id, course_id=course_id, is_mandatory=False)
+    db.add(new_enrollment)
+    db.commit()
+    return {"status": "enrolled"}

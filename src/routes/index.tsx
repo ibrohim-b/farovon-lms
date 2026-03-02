@@ -1,0 +1,44 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import ProtectedRoute from './ProtectedRoute';
+
+import Login from '../pages/auth/Login';
+import Dashboard from '../pages/dashboard/Dashboard';
+import CoursesList from '../pages/courses/CoursesList';
+import RewardsExchange from '../pages/rewards/RewardsExchange';
+import UserProfile from '../pages/profile/UserProfile';
+import UsersManagement from '../pages/admin/UsersManagement';
+import TeacherStudents from '../pages/teacher/TeacherStudents';
+import CourseManagement from '../pages/course-builder/CourseManagement';
+import CourseEditor from '../pages/course-builder/CourseEditor';
+
+const NotFound = () => <div className="p-8 text-center text-2xl">404 - Page Not Found</div>;
+
+const AppRoutes = () => {
+    return (
+        <BrowserRouter>
+            <Routes>
+                <Route path="/auth/login" element={<Login />} />
+
+                {/* Protected Routes - All Roles */}
+                <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                <Route path="/courses" element={<ProtectedRoute><CoursesList /></ProtectedRoute>} />
+
+                {/* Student Specific Routes */}
+                <Route path="/rewards" element={<ProtectedRoute roles={['EMPLOYEE', 'INTERN']}><RewardsExchange /></ProtectedRoute>} />
+                <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
+
+                {/* Teacher/Mentor Routes */}
+                <Route path="/students" element={<ProtectedRoute roles={['MENTOR', 'ADMIN', 'HR']}><TeacherStudents /></ProtectedRoute>} />
+                <Route path="/manage/courses" element={<ProtectedRoute roles={['MENTOR', 'ADMIN', 'HR']}><CourseManagement /></ProtectedRoute>} />
+                <Route path="/courses/:id/edit" element={<ProtectedRoute roles={['MENTOR', 'ADMIN', 'HR']}><CourseEditor /></ProtectedRoute>} />
+
+                {/* Admin Specific Routes */}
+                <Route path="/admin/users" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR']}><UsersManagement /></ProtectedRoute>} />
+
+                <Route path="*" element={<NotFound />} />
+            </Routes>
+        </BrowserRouter>
+    );
+};
+
+export default AppRoutes;
