@@ -14,7 +14,7 @@ async def get_users(db: Session = Depends(get_db), current_user: User = Depends(
     return db.query(User).all()
 
 @router.post("/users", response_model=UserOut)
-async def create_user(user_in: UserCreate, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR"]))):
+async def create_user(user_in: UserCreate, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR", "CEO"]))):
     existing = db.query(User).filter(User.id == user_in.id).first()
     if existing:
         raise HTTPException(status_code=400, detail="User already exists")
@@ -30,7 +30,7 @@ async def create_user(user_in: UserCreate, db: Session = Depends(get_db), curren
     return new_user
 
 @router.put("/users/{user_id}", response_model=UserOut)
-async def update_user(user_id: str, user_in: UserUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR"]))):
+async def update_user(user_id: str, user_in: UserUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR", "CEO"]))):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -48,7 +48,7 @@ async def update_user(user_id: str, user_in: UserUpdate, db: Session = Depends(g
     return user
 
 @router.delete("/users/{user_id}")
-async def delete_user(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR"]))):
+async def delete_user(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR", "CEO"]))):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")

@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import MainLayout from '../../components/layout/MainLayout';
@@ -7,7 +8,7 @@ import { toast } from 'react-toastify';
 import {
     FaArrowLeft, FaEdit, FaGraduationCap, FaVideo,
     FaVolumeUp, FaFileAlt, FaQuestionCircle, FaTrophy,
-    FaCheckCircle, FaLayerGroup, FaUserFriends, FaBookOpen,
+    FaCheckCircle, FaLayerGroup, FaUserFriends, FaBookOpen, FaPlay,
 } from 'react-icons/fa';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -61,6 +62,9 @@ const CoursePreview: React.FC = () => {
     const totalLessons = course.modules.reduce((s, m) => s + m.lessons.length, 0);
     const examLesson = course.modules.flatMap(m => m.lessons).find(l => l.type === 'EXAM');
     const isMine = course.author_id === user?.id;
+    const PRIVILEGED = ['HR', 'MENTOR', 'ADMIN', 'CEO'];
+    const isPrivileged = PRIVILEGED.includes(user?.role ?? '');
+    const canPlayPreview = isMine || isPrivileged;
 
     return (
         <MainLayout>
@@ -88,10 +92,15 @@ const CoursePreview: React.FC = () => {
                             <h1 className="text-3xl font-black text-gray-900 mb-3">{course.title}</h1>
                             <p className="text-gray-500 leading-relaxed max-w-2xl">{course.description}</p>
                         </div>
-                        <div className="flex gap-2 shrink-0">
+                        <div className="flex gap-2 shrink-0 flex-wrap">
+                            {canPlayPreview && (
+                                <Button variant="primary" onClick={() => navigate(`/courses/${course.id}/learn`)}>
+                                    <FaPlay className="mr-2" size={11} /> Preview Course
+                                </Button>
+                            )}
                             {isMine && (
-                                <Button variant="primary" onClick={() => navigate(`/courses/${course.id}/edit`)}>
-                                    <FaEdit className="mr-2" size={13} /> Edit Course
+                                <Button variant="outline" onClick={() => navigate(`/courses/${course.id}/edit`)}>
+                                    <FaEdit className="mr-2" size={13} /> Edit
                                 </Button>
                             )}
                         </div>

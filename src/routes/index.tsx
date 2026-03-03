@@ -13,6 +13,9 @@ import CourseEditor from '../pages/course-builder/CourseEditor';
 import CoursePreview from '../pages/course-builder/CoursePreview';
 import CoursePlayer from '../pages/learning/CoursePlayer';
 import Analytics from '../pages/admin/Analytics';
+import { Forum } from '../pages/forum/Forum';
+import { ForumThreadListPage } from '../pages/forum/ForumThreadList';
+import { ForumThreadDetailPage } from '../pages/forum/ForumThreadDetail';
 
 const NotFound = () => <div className="p-8 text-center text-2xl">404 - Page Not Found</div>;
 
@@ -32,14 +35,19 @@ const AppRoutes = () => {
                 <Route path="/rewards" element={<ProtectedRoute roles={['EMPLOYEE', 'INTERN']}><RewardsExchange /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
 
+                {/* Forum Routes */}
+                <Route path="/forum" element={<ProtectedRoute><Forum /></ProtectedRoute>} />
+                <Route path="/forum/:forumId" element={<ProtectedRoute><ForumThreadListPage /></ProtectedRoute>} />
+                <Route path="/forum/:forumId/threads/:threadId" element={<ProtectedRoute><ForumThreadDetailPage /></ProtectedRoute>} />
+
                 {/* Teacher/Mentor Routes */}
                 <Route path="/students" element={<ProtectedRoute roles={['MENTOR', 'ADMIN', 'HR']}><TeacherStudents /></ProtectedRoute>} />
                 <Route path="/manage/courses" element={<ProtectedRoute roles={['MENTOR', 'ADMIN', 'HR']}><CourseManagement /></ProtectedRoute>} />
                 <Route path="/courses/:id/edit" element={<ProtectedRoute roles={['MENTOR', 'ADMIN', 'HR']}><CourseEditor /></ProtectedRoute>} />
 
                 {/* Admin Specific Routes */}
-                <Route path="/admin/users" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR']}><UsersManagement /></ProtectedRoute>} />
-                <Route path="/admin/analytics" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR']}><Analytics /></ProtectedRoute>} />
+                <Route path="/admin/users" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR', 'CEO']}><UsersManagement /></ProtectedRoute>} />
+                <Route path="/admin/analytics" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR', 'CEO']}><Analytics /></ProtectedRoute>} />
 
                 <Route path="*" element={<NotFound />} />
             </Routes>

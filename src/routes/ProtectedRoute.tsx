@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 
 interface ProtectedRouteProps {
     children: React.ReactNode;
-    roles?: ('STUDENT' | 'TEACHER' | 'ADMIN' | 'INTERN' | 'EMPLOYEE' | 'HR' | 'MENTOR')[];
+    roles?: ('STUDENT' | 'TEACHER' | 'ADMIN' | 'INTERN' | 'EMPLOYEE' | 'HR' | 'MENTOR' | 'CEO')[];
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, roles }) => {

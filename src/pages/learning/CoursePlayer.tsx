@@ -2,6 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { toast } from 'react-toastify';
+import { useAuth } from '../../hooks/useAuth';
+import { CommentsSection } from '../../components/features/CommentsSection';
 import {
     FaArrowLeft, FaCheckCircle, FaLock, FaVideo,
     FaVolumeUp, FaFileAlt, FaQuestionCircle, FaTrophy,
@@ -48,6 +50,7 @@ interface CourseData {
     title: string;
     description: string;
     pass_percentage: number;
+    author_id: string;
     modules: ModuleData[];
     current_user_enrollment: Enrollment | null;
 }
@@ -99,12 +102,17 @@ function renderInline(text: string): React.ReactNode {
 const CoursePlayer: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const { user } = useAuth();
+
+    const PREVIEW_ROLES = ['HR', 'MENTOR', 'ADMIN', 'CEO'];
+    const canPreview = PREVIEW_ROLES.includes(user?.role ?? '');
 
     const [course, setCourse] = useState<CourseData | null>(null);
     const [loading, setLoading] = useState(true);
     const [activeLesson, setActiveLesson] = useState<LessonData | null>(null);
     const [expandedModules, setExpandedModules] = useState<Set<number>>(new Set());
     const [courseComplete, setCourseComplete] = useState(false);
+    const [isPreviewMode, setIsPreviewMode] = useState(false);
 
     // Quiz / exam state — reset when switching lessons
     const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -125,23 +133,30 @@ const CoursePlayer: React.FC = () => {
         try {
             const res = await api.get(`/courses/${id}`);
             const c: CourseData = res.data;
+
             if (!c.current_user_enrollment) {
-                toast.error('You are not enrolled in this course.');
-                navigate('/courses');
-                return;
+                // Allow preview for privileged roles OR the course author
+                const isAuthor = c.author_id === user?.id;
+                if (canPreview || isAuthor) {
+                    c.current_user_enrollment = { progress: 0, completed_lessons: [], is_mandatory: false };
+                    setIsPreviewMode(true);
+                } else {
+                    toast.error('You are not enrolled in this course.');
+                    navigate('/courses');
+                    return;
+                }
             }
+
             setCourse(c);
-            // Expand all modules by default
             setExpandedModules(new Set(c.modules.map(m => m.id)));
 
             const flat = c.modules.flatMap(m => m.lessons);
             const completed = c.current_user_enrollment.completed_lessons ?? [];
-            if (flat.length > 0 && completed.length === flat.length) {
+            if (flat.length > 0 && !isPreviewMode && completed.length === flat.length) {
                 setCourseComplete(true);
                 setActiveLesson(flat[flat.length - 1]);
             } else {
-                const first = flat.find(l => !completed.includes(l.id)) ?? flat[0];
-                setActiveLesson(first ?? null);
+                setActiveLesson(flat[0] ?? null);
             }
         } catch {
             toast.error('Failed to load course.');
@@ -344,31 +359,44 @@ const CoursePlayer: React.FC = () => {
 
             {/* ── CONTENT AREA ──────────────────────────────────────────────── */}
             <main className="flex-1 flex flex-col overflow-hidden relative">
+                {/* Preview mode banner for HR/Mentor/Admin */}
+                {isPreviewMode && (
+                    <div className="bg-indigo-50 border-b border-indigo-200 px-10 py-3 shadow-sm">
+                        <div className="max-w-4xl mx-auto flex items-center gap-4">
+                            <span className="text-2xl">👁️</span>
+                            <p className="text-indigo-700 text-sm font-medium flex-1">
+                                <strong>Preview Mode</strong> — you're viewing this course as a staff member. Lesson progress won't be saved.
+                            </p>
+                            <button onClick={() => navigate('/courses')} className="text-indigo-500 hover:text-indigo-700 text-sm font-bold">
+                                ← Back
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 <div className="flex-1 overflow-y-auto">
 
-                    {/* Course-complete celebration */}
+                    {/* Course-complete banner (non-blocking — lesson content still shown below) */}
                     {courseComplete && (
-                        <div className="max-w-2xl mx-auto mt-24 px-8 text-center">
-                            <div className="text-8xl mb-6">🏆</div>
-                            <h2 className="text-4xl font-black text-gray-900 mb-4">Course Complete!</h2>
-                            <p className="text-gray-500 text-lg mb-8">
-                                Congratulations! You've completed <strong>{course.title}</strong>.
-                            </p>
-                            <div className="bg-indigo-50 rounded-3xl p-8 mb-8 border border-indigo-100">
-                                <p className="text-5xl font-black text-indigo-600 mb-2">{progress}%</p>
-                                <p className="text-gray-500 font-medium">Overall Progress</p>
+                        <div className="max-w-4xl mx-auto mx-4 mt-6 mx-10 px-10">
+                            <div className="flex items-center gap-5 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-2xl px-6 py-4 shadow-sm">
+                                <span className="text-4xl">🏆</span>
+                                <div className="flex-1">
+                                    <p className="font-black text-green-800 text-lg">Course Complete!</p>
+                                    <p className="text-green-700 text-sm">You've completed <strong>{course.title}</strong>. You can review any lesson below.</p>
+                                </div>
+                                <button
+                                    onClick={() => navigate('/courses')}
+                                    className="px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl text-sm transition-all shrink-0 shadow-md"
+                                >
+                                    ← Library
+                                </button>
                             </div>
-                            <button
-                                onClick={() => navigate('/courses')}
-                                className="px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-200 transition-all"
-                            >
-                                ← Back to Course Library
-                            </button>
                         </div>
                     )}
 
-                    {/* Lesson content */}
-                    {!courseComplete && activeLesson && (
+                    {/* Lesson content — always shown when a lesson is selected */}
+                    {activeLesson && (
                         <div className="pb-28">
                             {/* Lesson Header Banner */}
                             <div className="bg-white border-b border-gray-100 px-10 py-7 mb-0">
@@ -551,16 +579,21 @@ const CoursePlayer: React.FC = () => {
                         </div>
                     )}
 
-                    {!courseComplete && !activeLesson && !loading && (
+                    {/* ─── COMMENTS SECTION ─── */}
+                    {activeLesson && (
+                        <CommentsSection lessonId={activeLesson.id} />
+                    )}
+
+                    {!activeLesson && !loading && (
                         <div className="flex flex-col items-center justify-center h-full text-gray-400 pt-32">
                             <FaCheckCircle size={64} className="text-green-300 mb-4" />
-                            <p className="text-xl font-medium text-gray-500">All lessons completed!</p>
+                            <p className="text-xl font-medium text-gray-500">Select a lesson to get started.</p>
                         </div>
                     )}
                 </div>
 
                 {/* ── BOTTOM ACTION BAR ─────────────────────────────────────── */}
-                {activeLesson && !courseComplete && (
+                {activeLesson && (
                     <div className="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-gray-200 px-8 py-4 flex items-center justify-between z-20 shadow-[0_-8px_30px_rgba(0,0,0,0.06)]">
                         <div className="min-w-0">
                             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Now Watching</p>
@@ -581,7 +614,25 @@ const CoursePlayer: React.FC = () => {
                                 );
                             })()}
 
-                            {isCompleted(activeLesson.id) ? (
+                            {isPreviewMode ? (
+                                /* Preview mode: just show Prev/Next navigation */
+                                <div className="flex items-center gap-3">
+                                    <span className="text-xs font-bold text-indigo-500 uppercase tracking-widest px-3 py-2 bg-indigo-50 rounded-xl border border-indigo-200">
+                                        👁️ Preview
+                                    </span>
+                                    {(() => {
+                                        const idx = flat.findIndex(l => l.id === activeLesson.id);
+                                        return idx < flat.length - 1 && (
+                                            <button
+                                                onClick={() => setActiveLesson(flat[idx + 1])}
+                                                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition-all"
+                                            >
+                                                Next →
+                                            </button>
+                                        );
+                                    })()}
+                                </div>
+                            ) : isCompleted(activeLesson.id) ? (
                                 <div className="flex items-center gap-3">
                                     <span className="flex items-center gap-2 text-green-600 font-bold px-5 py-2.5 bg-green-50 rounded-xl text-sm">
                                         <FaCheckCircle /> Completed
@@ -598,6 +649,11 @@ const CoursePlayer: React.FC = () => {
                                         );
                                     })()}
                                 </div>
+                            ) : courseComplete ? (
+                                /* In review mode after completion — don't allow re-marking */
+                                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 border-2 border-gray-100 py-2 rounded-xl">
+                                    Review mode
+                                </span>
                             ) : (
                                 (submitted || !(activeLesson.type === 'QUIZ' || activeLesson.type === 'EXAM')) ? (
                                     <button

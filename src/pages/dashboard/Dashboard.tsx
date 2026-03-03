@@ -256,7 +256,7 @@ const Dashboard: React.FC = () => {
             <div>
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-xl font-bold text-gray-800">{isHR ? 'All Courses' : 'Your Courses'}</h2>
-                    <div className="flex gap-3">
+                    <div className="flex gap-3 items-center">
                         {isHR && <Button size="sm" variant="outline" onClick={() => navigate('/admin/analytics')}>View Analytics →</Button>}
                         <a href="/manage/courses" className="text-sm text-blue-600 hover:underline font-medium">Manage all →</a>
                     </div>

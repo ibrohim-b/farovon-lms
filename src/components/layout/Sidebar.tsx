@@ -8,7 +8,8 @@ import {
     FaStore,
     FaUsers,
     FaChartBar,
-    FaCog
+    FaCog,
+    FaComments
 } from 'react-icons/fa';
 
 const Sidebar: React.FC = () => {
@@ -17,6 +18,7 @@ const Sidebar: React.FC = () => {
     const studentLinks = [
         { to: '/', icon: <FaHome />, label: 'Dashboard' },
         { to: '/courses', icon: <FaBook />, label: 'Courses' },
+        { to: '/forum', icon: <FaComments />, label: 'Forum' },
         { to: '/profile', icon: <FaTrophy />, label: 'Achievements' },
         { to: '/rewards', icon: <FaStore />, label: 'Rewards' },
     ];
@@ -24,6 +26,7 @@ const Sidebar: React.FC = () => {
     const teacherLinks = [
         { to: '/', icon: <FaHome />, label: 'Dashboard' },
         { to: '/courses', icon: <FaBook />, label: 'Manage Courses' },
+        { to: '/forum', icon: <FaComments />, label: 'Forum' },
         { to: '/students', icon: <FaUsers />, label: 'Students' },
         { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
         { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
@@ -32,14 +35,36 @@ const Sidebar: React.FC = () => {
     const adminLinks = [
         { to: '/', icon: <FaHome />, label: 'Dashboard' },
         { to: '/courses', icon: <FaBook />, label: 'All Courses' },
+        { to: '/forum', icon: <FaComments />, label: 'Forum' },
         { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
         { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
         { to: '/admin/settings', icon: <FaCog />, label: 'Settings' },
     ];
 
-    const links = user?.role === 'ADMIN' ? adminLinks :
-        user?.role === 'MENTOR' ? teacherLinks :
-            studentLinks;
+    // const links = user?.role === 'ADMIN' ? adminLinks :
+    //     user?.role === 'MENTOR' ? teacherLinks :
+    //         studentLinks;
+
+    let links: any;
+    switch (user?.role) {
+        case 'ADMIN':
+            links = adminLinks;
+            break;
+        case 'HR':
+        case 'CEO':
+            links = adminLinks;
+            break;
+        case 'MENTOR':
+        case 'TEACHER':
+            links = teacherLinks;
+            break;
+        case 'STUDENT':
+        case 'EMPLOYEE':
+        case 'INTERN':
+        default:
+            links = studentLinks;
+            break;
+    }
 
     return (
         <aside className="w-64 bg-white border-r border-gray-200 flex flex-col h-full">

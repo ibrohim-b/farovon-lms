@@ -413,10 +413,21 @@ const CourseEditor: React.FC = () => {
                     expanded: true,
                     lessons: (m.lessons || []).map((l: any) => {
                         const cd = l.content_data || {};
+                        // Map backend lesson types to editor's internal content types
+                        // Backend: VIDEO, AUDIO, ARTICLE, QUIZ, EXAM
+                        // Editor:  video, audio, markdown, quiz, exam
+                        const backendToEditorType: Record<string, string> = {
+                            VIDEO: 'video', AUDIO: 'audio', ARTICLE: 'markdown',
+                            QUIZ: 'quiz', EXAM: 'exam',
+                        };
+                        const rawType = (l.type || '').toUpperCase();
+                        const editorType = backendToEditorType[rawType]
+                            || cd.type  // fall back to content_data.type if present
+                            || 'video'; // last resort
                         return {
                             ...l,
                             content: {
-                                type: cd.type || (l.type?.toLowerCase() === 'quiz' ? 'quiz' : l.type?.toLowerCase() || 'video'),
+                                type: editorType,
                                 url: cd.url || '',
                                 text: cd.text || '',
                                 questions: (cd.questions || []).map((q: any) => ({
@@ -579,7 +590,7 @@ const CourseEditor: React.FC = () => {
                     <h1 className="font-bold text-gray-900 text-sm leading-tight line-clamp-2">{course.title || 'Untitled Course'}</h1>
                     <div className="flex items-center gap-2 mt-1.5">
                         <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${course.status === 'PUBLISHED' ? 'bg-green-100 text-green-700' :
-                                course.status === 'ARCHIVED' ? 'bg-gray-100 text-gray-500' : 'bg-amber-100 text-amber-700'
+                            course.status === 'ARCHIVED' ? 'bg-gray-100 text-gray-500' : 'bg-amber-100 text-amber-700'
                             }`}>{course.status}</span>
                         <span className="text-xs text-gray-400">{course.modules.length}M · {totalLessons}L</span>
                     </div>

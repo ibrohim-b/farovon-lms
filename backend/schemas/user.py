@@ -8,6 +8,9 @@ class RoleEnum(str, enum.Enum):
     MENTOR = "MENTOR"
     EMPLOYEE = "EMPLOYEE"
     INTERN = "INTERN"
+    CEO = "CEO"
+    STUDENT = "STUDENT"
+    TEACHER = "TEACHER"
 
 class UserBase(BaseModel):
     id: str

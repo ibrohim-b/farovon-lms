@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.database import engine, Base, seed_db
-from backend.routers import auth, courses, admin, analytics
+from backend.routers import auth, courses, admin, analytics, forum, comments
 
 # Create tables
 Base.metadata.create_all(bind=engine)
@@ -22,6 +22,8 @@ app.include_router(auth.router)
 app.include_router(courses.router)
 app.include_router(admin.router)
 app.include_router(analytics.router)
+app.include_router(forum.router)
+app.include_router(comments.router)
 
 @app.get("/")
 async def root():

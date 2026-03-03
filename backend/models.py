@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Boolean, ForeignKey, Enum, DateTime, JSON
+from sqlalchemy import Column, String, Integer, Boolean, ForeignKey, Enum, DateTime, JSON, Text
 from sqlalchemy.orm import relationship
 import enum
 import datetime
@@ -10,6 +10,9 @@ class RoleEnum(str, enum.Enum):
     MENTOR = "MENTOR"
     EMPLOYEE = "EMPLOYEE"
     INTERN = "INTERN"
+    CEO = "CEO"
+    STUDENT = "STUDENT"
+    TEACHER = "TEACHER"
 
 class StatusEnum(str, enum.Enum):
     DRAFT = "DRAFT"
@@ -72,6 +75,7 @@ class Lesson(Base):
     content_data = Column(JSON) # Store schema-less properties (duration, questions, options)
 
     module = relationship("Module", back_populates="lessons")
+    comments = relationship("LessonComment", back_populates="lesson", cascade="all, delete-orphan")
 
 class Enrollment(Base):
     __tablename__ = "enrollments"
@@ -87,3 +91,78 @@ class Enrollment(Base):
     user = relationship("User", foreign_keys=[user_id])
     course = relationship("Course", back_populates="enrollments")
     assigner = relationship("User", foreign_keys=[assigned_by])
+
+class ThreadStatusEnum(str, enum.Enum):
+    OPEN = "OPEN"
+    CLOSED = "CLOSED"
+    ARCHIVED = "ARCHIVED"
+
+class Forum(Base):
+    __tablename__ = "forums"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, index=True)
+    description = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    creator_id = Column(String, ForeignKey("users.id"))
+
+    creator = relationship("User")
+    members = relationship("ForumMember", back_populates="forum", cascade="all, delete-orphan")
+    threads = relationship("ForumThread", back_populates="forum", cascade="all, delete-orphan")
+
+class ForumMember(Base):
+    __tablename__ = "forum_members"
+
+    forum_id = Column(Integer, ForeignKey("forums.id"), primary_key=True)
+    user_id = Column(String, ForeignKey("users.id"), primary_key=True)
+    joined_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    forum = relationship("Forum", back_populates="members")
+    user = relationship("User")
+
+class ForumThread(Base):
+    __tablename__ = "forum_threads"
+
+    id = Column(Integer, primary_key=True, index=True)
+    forum_id = Column(Integer, ForeignKey("forums.id"))
+    author_id = Column(String, ForeignKey("users.id"))
+    title = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    status = Column(Enum(ThreadStatusEnum), default=ThreadStatusEnum.OPEN)
+    is_pinned = Column(Boolean, default=False)
+    view_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    forum = relationship("Forum", back_populates="threads")
+    author = relationship("User")
+    replies = relationship("ForumReply", back_populates="thread", cascade="all, delete-orphan")
+
+class ForumReply(Base):
+    __tablename__ = "forum_replies"
+
+    id = Column(Integer, primary_key=True, index=True)
+    thread_id = Column(Integer, ForeignKey("forum_threads.id"))
+    author_id = Column(String, ForeignKey("users.id"))
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    thread = relationship("ForumThread", back_populates="replies")
+    author = relationship("User")
+
+class LessonComment(Base):
+    __tablename__ = "lesson_comments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    lesson_id = Column(Integer, ForeignKey("lessons.id"))
+    user_id = Column(String, ForeignKey("users.id"))
+    content = Column(Text)
+    parent_id = Column(Integer, ForeignKey("lesson_comments.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    lesson = relationship("Lesson", back_populates="comments")
+    user = relationship("User")
+    parent = relationship("LessonComment", remote_side=[id], back_populates="replies")
+    replies = relationship("LessonComment", back_populates="parent", cascade="all, delete-orphan")

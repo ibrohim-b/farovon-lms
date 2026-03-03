@@ -4,7 +4,7 @@ import api from '../services/api';
 
 export interface User {
     id: string;
-    role: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'INTERN' | 'EMPLOYEE' | 'HR' | 'MENTOR';
+    role: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'INTERN' | 'EMPLOYEE' | 'HR' | 'MENTOR' | 'CEO';
     name: string;
     email?: string;
     has_seen_onboarding_tour: boolean;
