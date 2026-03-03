@@ -6,7 +6,7 @@ import Badge from '../../components/common/Badge';
 import api from '../../services/api';
 import {
     FaUsers, FaBook, FaCheckCircle, FaChartLine,
-    FaUserGraduate, FaSearch, FaFilter, FaArrowUp, FaArrowDown
+    FaSearch, FaExclamationTriangle, FaClock, FaTimesCircle
 } from 'react-icons/fa';
 import {
     Chart as ChartJS,
@@ -41,6 +41,9 @@ interface OverviewStats {
     completed_count: number;
     active_count: number;
     avg_progress: number;
+    missed_deadline_count: number;
+    total_quiz_attempts: number;
+    failed_quiz_attempts: number;
 }
 
 interface CourseAnalytic {
@@ -50,6 +53,8 @@ interface CourseAnalytic {
     avg_progress: number;
     completed_count: number;
     completion_rate: number;
+    missed_deadline_count: number;
+    failed_quiz_count: number;
 }
 
 interface UserCourseProgress {
@@ -57,6 +62,10 @@ interface UserCourseProgress {
     course_title: string;
     progress: number;
     status: string;
+    is_mandatory: boolean;
+    deadline?: string | null;
+    missed_deadline: boolean;
+    failed_quiz_count: number;
 }
 
 interface UserAnalytic {
@@ -66,28 +75,46 @@ interface UserAnalytic {
     total_enrolled: number;
     avg_progress: number;
     completed_count: number;
+    missed_deadline_count: number;
+    failed_quiz_count: number;
     courses: UserCourseProgress[];
+}
+
+interface QuizFailure {
+    user_id: string;
+    user_name: string;
+    course_id: number;
+    course_title: string;
+    lesson_id: number;
+    lesson_title: string;
+    lesson_type: string;
+    attempts: number;
+    best_score: number;
+    passed: boolean;
 }
 
 const Analytics: React.FC = () => {
     const [overview, setOverview] = useState<OverviewStats | null>(null);
     const [coursesData, setCoursesData] = useState<CourseAnalytic[]>([]);
     const [usersData, setUsersData] = useState<UserAnalytic[]>([]);
+    const [quizFailures, setQuizFailures] = useState<QuizFailure[]>([]);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'users'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'users' | 'failures'>('overview');
     const [searchTerm, setSearchTerm] = useState('');
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [ovRes, courseRes, userRes] = await Promise.all([
+                const [ovRes, courseRes, userRes, failureRes] = await Promise.all([
                     api.get('/analytics/overview'),
                     api.get('/analytics/courses'),
-                    api.get('/analytics/users')
+                    api.get('/analytics/users'),
+                    api.get('/analytics/quiz-failures'),
                 ]);
                 setOverview(ovRes.data);
                 setCoursesData(courseRes.data);
                 setUsersData(userRes.data);
+                setQuizFailures(failureRes.data);
             } catch (error) {
                 console.error("Failed to fetch analytics", error);
             } finally {
@@ -115,6 +142,17 @@ const Analytics: React.FC = () => {
     const filteredCourses = coursesData.filter(c =>
         c.title.toLowerCase().includes(searchTerm.toLowerCase())
     );
+
+    const filteredFailures = quizFailures.filter(f =>
+        f.user_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        f.course_title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        f.lesson_title.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    const formatDeadline = (deadline: string) => {
+        const d = new Date(deadline);
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    };
 
     const renderOverview = () => {
         if (!overview) return null;
@@ -184,6 +222,31 @@ const Analytics: React.FC = () => {
                     </Card>
                 </div>
 
+                {/* Additional stats */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-red-100 text-red-600 rounded-lg"><FaClock size={22} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Missed Deadlines</p>
+                            <p className="text-2xl font-bold text-red-600">{overview.missed_deadline_count}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-orange-100 text-orange-600 rounded-lg"><FaTimesCircle size={22} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Failed Quiz Attempts</p>
+                            <p className="text-2xl font-bold text-orange-600">{overview.failed_quiz_attempts}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-purple-100 text-purple-600 rounded-lg"><FaExclamationTriangle size={22} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Total Quiz Attempts</p>
+                            <p className="text-2xl font-bold">{overview.total_quiz_attempts}</p>
+                        </div>
+                    </Card>
+                </div>
+
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <Card className="lg:col-span-2 p-6">
                         <h3 className="text-lg font-bold mb-4">Course Performance Overview</h3>
@@ -225,6 +288,8 @@ const Analytics: React.FC = () => {
                             <th className="px-6 py-4 text-center">Enrollments</th>
                             <th className="px-6 py-4">Avg. Progress</th>
                             <th className="px-6 py-4 text-center">Completions</th>
+                            <th className="px-6 py-4 text-center">Missed Deadlines</th>
+                            <th className="px-6 py-4 text-center">Failed Tests</th>
                             <th className="px-6 py-4">Success Rate</th>
                         </tr>
                     </thead>
@@ -240,6 +305,18 @@ const Analytics: React.FC = () => {
                                     </div>
                                 </td>
                                 <td className="px-6 py-4 text-center">{course.completed_count}</td>
+                                <td className="px-6 py-4 text-center">
+                                    {course.missed_deadline_count > 0
+                                        ? <span className="font-bold text-red-500 flex items-center justify-center gap-1"><FaClock size={11} />{course.missed_deadline_count}</span>
+                                        : <span className="text-gray-300">—</span>
+                                    }
+                                </td>
+                                <td className="px-6 py-4 text-center">
+                                    {course.failed_quiz_count > 0
+                                        ? <span className="font-bold text-orange-500 flex items-center justify-center gap-1"><FaTimesCircle size={11} />{course.failed_quiz_count}</span>
+                                        : <span className="text-gray-300">—</span>
+                                    }
+                                </td>
                                 <td className="px-6 py-4">
                                     <Badge variant={course.completion_rate > 70 ? 'success' : course.completion_rate > 30 ? 'warning' : 'gray'}>
                                         {course.completion_rate}%
@@ -291,14 +368,26 @@ const Analytics: React.FC = () => {
                                     <p className="text-gray-500">Completed</p>
                                     <p className="font-bold text-green-600">{user.completed_count}</p>
                                 </div>
-                                <div className="text-center w-32">
+                                <div className="text-center">
                                     <p className="text-gray-500">Avg. Progress</p>
-                                    <div className="mt-1">
-                                        <div className="flex items-center justify-center space-x-2">
-                                            <span className="font-bold text-indigo-600">{user.avg_progress}%</span>
-                                        </div>
-                                    </div>
+                                    <p className="font-bold text-indigo-600">{user.avg_progress}%</p>
                                 </div>
+                                {user.missed_deadline_count > 0 && (
+                                    <div className="text-center">
+                                        <p className="text-gray-500">Missed Deadlines</p>
+                                        <p className="font-bold text-red-600 flex items-center gap-1 justify-center">
+                                            <FaClock size={11} />{user.missed_deadline_count}
+                                        </p>
+                                    </div>
+                                )}
+                                {user.failed_quiz_count > 0 && (
+                                    <div className="text-center">
+                                        <p className="text-gray-500">Failed Tests</p>
+                                        <p className="font-bold text-orange-600 flex items-center gap-1 justify-center">
+                                            <FaTimesCircle size={11} />{user.failed_quiz_count}
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         </div>
                         <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -306,17 +395,30 @@ const Analytics: React.FC = () => {
                                 <div key={c.course_id} className="border rounded-lg p-3 text-sm flex flex-col justify-between h-full bg-white shadow-sm">
                                     <div className="mb-2">
                                         <h5 className="font-semibold text-gray-800 line-clamp-1">{c.course_title}</h5>
-                                        <Badge
-                                            size="sm"
-                                            variant={c.status === 'COMPLETED' ? 'success' : c.status === 'IN_PROGRESS' ? 'warning' : 'gray'}
-                                            className="mt-1"
-                                        >
-                                            {c.status.replace('_', ' ')}
-                                        </Badge>
+                                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                            <Badge
+                                                size="sm"
+                                                variant={c.status === 'COMPLETED' ? 'success' : c.status === 'IN_PROGRESS' ? 'warning' : 'gray'}
+                                            >
+                                                {c.status.replace('_', ' ')}
+                                            </Badge>
+                                            {c.is_mandatory && <Badge size="sm" variant="danger">Required</Badge>}
+                                            {c.failed_quiz_count > 0 && (
+                                                <Badge size="sm" variant="danger">
+                                                    {c.failed_quiz_count} Failed
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        {c.deadline && (
+                                            <p className={`text-[11px] font-semibold mt-1.5 flex items-center gap-1 ${c.missed_deadline ? 'text-red-500' : 'text-amber-500'}`}>
+                                                {c.missed_deadline ? <FaExclamationTriangle size={9} /> : <FaClock size={9} />}
+                                                {c.missed_deadline ? 'Missed: ' : 'Due: '}{formatDeadline(c.deadline)}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="mt-auto">
                                         <ProgressBar progress={c.progress} height="h-1.5" showText={false} />
-                                        <p className="text-[10px] text-gray-400 mt-1 uppercase font-bold tracking-tighter">Current Progress: {c.progress}%</p>
+                                        <p className="text-[10px] text-gray-400 mt-1 uppercase font-bold tracking-tighter">Progress: {c.progress}%</p>
                                     </div>
                                 </div>
                             ))}
@@ -330,6 +432,92 @@ const Analytics: React.FC = () => {
         </div>
     );
 
+    const renderFailuresTable = () => (
+        <Card className="overflow-hidden">
+            <div className="p-4 border-b flex justify-between items-center">
+                <div>
+                    <h3 className="font-bold">Failed Quiz & Exam Attempts</h3>
+                    <p className="text-xs text-gray-400 mt-0.5">Students who failed at least once, sorted by most attempts.</p>
+                </div>
+                <div className="relative w-64">
+                    <FaSearch className="absolute left-3 top-3 text-gray-400" />
+                    <input
+                        type="text"
+                        placeholder="Search..."
+                        className="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 bg-gray-50 text-sm"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
+            </div>
+            {filteredFailures.length === 0 ? (
+                <div className="text-center py-16 text-gray-400">
+                    <FaCheckCircle size={40} className="mx-auto mb-3 text-green-300" />
+                    <p className="font-medium">No failed attempts recorded yet.</p>
+                    <p className="text-sm mt-1 opacity-60">Attempts will appear here once students take quizzes or exams.</p>
+                </div>
+            ) : (
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left">
+                        <thead className="bg-gray-50 text-xs font-bold text-gray-500 uppercase">
+                            <tr>
+                                <th className="px-6 py-4">Student</th>
+                                <th className="px-6 py-4">Course</th>
+                                <th className="px-6 py-4">Lesson / Test</th>
+                                <th className="px-6 py-4 text-center">Type</th>
+                                <th className="px-6 py-4 text-center">Attempts</th>
+                                <th className="px-6 py-4 text-center">Best Score</th>
+                                <th className="px-6 py-4 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {filteredFailures.map((f, i) => (
+                                <tr key={i} className="hover:bg-gray-50 transition-colors text-sm">
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0">
+                                                {f.user_name.charAt(0)}
+                                            </div>
+                                            <div>
+                                                <p className="font-semibold text-gray-900">{f.user_name}</p>
+                                                <p className="text-[11px] text-gray-400">{f.user_id}</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-gray-600 max-w-[160px] truncate">{f.course_title}</td>
+                                    <td className="px-6 py-4 font-medium text-gray-800 max-w-[160px] truncate">{f.lesson_title}</td>
+                                    <td className="px-6 py-4 text-center">
+                                        <Badge variant={f.lesson_type === 'EXAM' ? 'danger' : 'warning'} size="sm">
+                                            {f.lesson_type}
+                                        </Badge>
+                                    </td>
+                                    <td className="px-6 py-4 text-center">
+                                        <span className={`font-bold ${f.attempts >= 3 ? 'text-red-600' : f.attempts >= 2 ? 'text-amber-600' : 'text-gray-700'}`}>
+                                            {f.attempts}
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 text-center">
+                                        <span className={`font-bold text-lg ${f.best_score >= 70 ? 'text-green-600' : f.best_score >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
+                                            {f.best_score}%
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 text-center">
+                                        {f.passed
+                                            ? <Badge variant="success" size="sm">Eventually Passed</Badge>
+                                            : <Badge variant="danger" size="sm">Still Failing</Badge>
+                                        }
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </Card>
+    );
+
+    const failureCount = quizFailures.filter(f => !f.passed).length;
+
     return (
         <MainLayout>
             <div className="flex flex-col h-full space-y-6">
@@ -340,30 +528,32 @@ const Analytics: React.FC = () => {
 
                 {/* Tabs */}
                 <div className="flex space-x-1 p-1 bg-gray-100 rounded-xl w-fit">
-                    <button
-                        onClick={() => { setActiveTab('overview'); setSearchTerm(''); }}
-                        className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'overview' ? 'bg-white shadow text-indigo-600' : 'text-gray-500 hover:text-gray-800'}`}
-                    >
-                        Overview
-                    </button>
-                    <button
-                        onClick={() => { setActiveTab('courses'); setSearchTerm(''); }}
-                        className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'courses' ? 'bg-white shadow text-indigo-600' : 'text-gray-500 hover:text-gray-800'}`}
-                    >
-                        Courses
-                    </button>
-                    <button
-                        onClick={() => { setActiveTab('users'); setSearchTerm(''); }}
-                        className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'users' ? 'bg-white shadow text-indigo-600' : 'text-gray-500 hover:text-gray-800'}`}
-                    >
-                        Students
-                    </button>
+                    {([
+                        { key: 'overview', label: 'Overview' },
+                        { key: 'courses', label: 'Courses' },
+                        { key: 'users', label: 'Students' },
+                        { key: 'failures', label: `Test Failures${failureCount > 0 ? ` (${failureCount})` : ''}` },
+                    ] as const).map(tab => (
+                        <button
+                            key={tab.key}
+                            onClick={() => { setActiveTab(tab.key); setSearchTerm(''); }}
+                            className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === tab.key
+                                ? 'bg-white shadow text-indigo-600'
+                                : tab.key === 'failures' && failureCount > 0
+                                    ? 'text-red-500 hover:text-red-700'
+                                    : 'text-gray-500 hover:text-gray-800'
+                                }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
                 </div>
 
                 <div className="flex-1">
                     {activeTab === 'overview' && renderOverview()}
                     {activeTab === 'courses' && renderCoursesTable()}
                     {activeTab === 'users' && renderUsersTable()}
+                    {activeTab === 'failures' && renderFailuresTable()}
                 </div>
             </div>
         </MainLayout>

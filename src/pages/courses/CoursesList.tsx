@@ -6,10 +6,17 @@ import Button from '../../components/common/Button';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { toast } from 'react-toastify';
-import { FaBookOpen, FaGraduationCap, FaLock, FaUserFriends, FaEdit, FaLayerGroup, FaCheckCircle } from 'react-icons/fa';
+import { FaBookOpen, FaGraduationCap, FaLock, FaUserFriends, FaEdit, FaLayerGroup, FaCheckCircle, FaExclamationTriangle, FaClock } from 'react-icons/fa';
 
 interface Module { id: number; lessons: any[]; }
-interface Enrollment { progress: number; completed_lessons: number[]; is_mandatory: boolean; }
+interface Enrollment {
+    progress: number;
+    completed_lessons: number[];
+    attempted_lessons: number[];
+    is_mandatory: boolean;
+    deadline?: string | null;
+    missed_deadline?: boolean;
+}
 
 interface Course {
     id: number;
@@ -37,6 +44,17 @@ const CoursesList: React.FC = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
 
+    const isStaff = !['EMPLOYEE', 'INTERN'].includes(user?.role ?? '');
+
+    // Mandatory gate: true when user has incomplete mandatory enrollments
+    const hasPendingMandatory = courses.some(
+        c => c.current_user_enrollment?.is_mandatory && (c.current_user_enrollment?.progress ?? 0) < 100
+    );
+    const isGated = !isStaff && hasPendingMandatory;
+    const pendingMandatoryCount = courses.filter(
+        c => c.current_user_enrollment?.is_mandatory && (c.current_user_enrollment?.progress ?? 0) < 100
+    ).length;
+
     useEffect(() => { fetchCourses(); }, []);
 
     const fetchCourses = async () => {
@@ -62,10 +80,13 @@ const CoursesList: React.FC = () => {
         }
     };
 
-    const isStaff = !['EMPLOYEE', 'INTERN'].includes(user?.role ?? '');
-
     const totalLessons = (course: Course) =>
         course.modules?.reduce((sum, m) => sum + (m.lessons?.length ?? 0), 0) ?? 0;
+
+    const formatDeadline = (deadline: string) => {
+        const d = new Date(deadline);
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    };
 
     if (loading) {
         return (
@@ -80,7 +101,7 @@ const CoursesList: React.FC = () => {
     return (
         <MainLayout>
             {/* Header */}
-            <div className="flex justify-between items-start mb-8">
+            <div className="flex justify-between items-start mb-6">
                 <div>
                     <h1 className="text-3xl font-black text-gray-900">Course Library</h1>
                     <p className="text-gray-500 mt-1 text-sm">Browse and enroll in available training programs.</p>
@@ -91,6 +112,20 @@ const CoursesList: React.FC = () => {
                     </Button>
                 )}
             </div>
+
+            {/* Mandatory gate banner */}
+            {isGated && (
+                <div className="mb-6 flex items-start gap-4 bg-amber-50 border border-amber-200 rounded-2xl px-6 py-4">
+                    <span className="text-2xl mt-0.5">🔒</span>
+                    <div className="flex-1">
+                        <p className="font-bold text-amber-800">Complete your mandatory courses first</p>
+                        <p className="text-amber-700 text-sm mt-0.5">
+                            Optional courses will unlock once you finish all required training.
+                            You have <strong>{pendingMandatoryCount}</strong> mandatory course{pendingMandatoryCount !== 1 ? 's' : ''} remaining.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {courses.length === 0 ? (
                 <div className="text-center py-24 text-gray-400">
@@ -106,10 +141,17 @@ const CoursesList: React.FC = () => {
                         const lessons = totalLessons(course);
                         const modules = course.modules?.length ?? 0;
                         const mandatory = course.current_user_enrollment?.is_mandatory;
+                        const deadline = course.current_user_enrollment?.deadline;
+                        const missedDeadline = course.current_user_enrollment?.missed_deadline;
+                        const isLockedOptional = isGated && !mandatory;
                         const isMine = course.author_id === user?.id;
 
                         return (
-                            <Card key={course.id} hoverable className="flex flex-col overflow-hidden p-0">
+                            <Card
+                                key={course.id}
+                                hoverable={!isLockedOptional}
+                                className={`flex flex-col overflow-hidden p-0 transition-all duration-300 ${isLockedOptional ? 'opacity-60 grayscale-[0.8] cursor-not-allowed' : ''}`}
+                            >
                                 {/* Thumbnail */}
                                 <div
                                     className="h-44 relative flex items-center justify-center bg-gradient-to-br from-indigo-500 to-blue-600 overflow-hidden"
@@ -150,7 +192,17 @@ const CoursesList: React.FC = () => {
                                     <h3 className="font-bold text-gray-900 text-lg leading-snug mb-2 line-clamp-2">
                                         {course.title}
                                     </h3>
-                                    <p className="text-sm text-gray-500 line-clamp-2 flex-1 mb-4">{course.description}</p>
+                                    <p className="text-sm text-gray-500 line-clamp-2 flex-1 mb-3">{course.description}</p>
+
+                                    {/* Deadline badge */}
+                                    {deadline && (
+                                        <div className={`flex items-center gap-1.5 text-xs font-semibold mb-3 ${missedDeadline ? 'text-red-600' : 'text-amber-600'}`}>
+                                            {missedDeadline
+                                                ? <><FaExclamationTriangle size={10} /> Missed deadline · {formatDeadline(deadline)}</>
+                                                : <><FaClock size={10} /> Due: {formatDeadline(deadline)}</>
+                                            }
+                                        </div>
+                                    )}
 
                                     {/* Stats row */}
                                     <div className="flex items-center gap-4 text-xs font-semibold text-gray-400 mb-4">
@@ -176,9 +228,18 @@ const CoursesList: React.FC = () => {
 
                                     {/* Action */}
                                     {enrolled ? (
-                                        <Button variant="primary" fullWidth onClick={() => navigate(`/courses/${course.id}/learn`)}>
-                                            {progress === 100 ? '✓ Review Course' : 'Continue Learning →'}
-                                        </Button>
+                                        isGated && !mandatory ? (
+                                            // Already enrolled in optional course but mandatory ones are pending
+                                            <div title="Complete your mandatory courses first to unlock optional ones.">
+                                                <Button variant="ghost" fullWidth disabled>
+                                                    <FaLock className="mr-1.5" size={11} /> Locked until mandatory done
+                                                </Button>
+                                            </div>
+                                        ) : (
+                                            <Button variant="primary" fullWidth onClick={() => navigate(`/courses/${course.id}/learn`)}>
+                                                {progress === 100 ? '✓ Review Course' : 'Continue Learning →'}
+                                            </Button>
+                                        )
                                     ) : isStaff ? (
                                         <div className="flex gap-2">
                                             {isMine && (
@@ -188,6 +249,12 @@ const CoursesList: React.FC = () => {
                                             )}
                                             <Button variant="outline" fullWidth onClick={() => navigate(`/courses/${course.id}/preview`)}>
                                                 <FaUserFriends className="mr-1.5" size={12} /> Preview
+                                            </Button>
+                                        </div>
+                                    ) : isGated && !mandatory ? (
+                                        <div title="Complete your mandatory courses first to unlock optional ones.">
+                                            <Button variant="ghost" fullWidth disabled>
+                                                <FaLock className="mr-1.5" size={11} /> Locked
                                             </Button>
                                         </div>
                                     ) : (

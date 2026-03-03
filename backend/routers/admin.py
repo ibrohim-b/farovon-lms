@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+import datetime
 from backend.database import get_db
 from backend.models import User, Enrollment
 from backend.schemas.user import UserOut, UserCreate, UserUpdate
@@ -61,11 +62,17 @@ async def delete_user(user_id: str, db: Session = Depends(get_db), current_user:
     return {"status": "deleted"}
 
 @router.post("/assign", response_model=EnrollmentOut)
-async def assign_course(req: AssignRequest, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR", "MENTOR"]))):
+async def assign_course(req: AssignRequest, db: Session = Depends(get_db), current_user: User = Depends(require_role(["ADMIN", "HR", "CEO", "MENTOR"]))):
+    deadline = None
+    if req.deadline_weeks:
+        deadline = datetime.datetime.utcnow() + datetime.timedelta(weeks=req.deadline_weeks)
+
     existing = db.query(Enrollment).filter(Enrollment.user_id == req.user_id, Enrollment.course_id == req.course_id).first()
     if existing:
         existing.is_mandatory = req.is_mandatory
         existing.assigned_by = current_user.id
+        if deadline:
+            existing.deadline = deadline
         db.commit()
         db.refresh(existing)
         return existing
@@ -74,7 +81,8 @@ async def assign_course(req: AssignRequest, db: Session = Depends(get_db), curre
         user_id=req.user_id,
         course_id=req.course_id,
         is_mandatory=req.is_mandatory,
-        assigned_by=current_user.id
+        assigned_by=current_user.id,
+        deadline=deadline,
     )
     db.add(new_enrollment)
     db.commit()

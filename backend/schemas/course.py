@@ -56,6 +56,9 @@ class EnrollmentOut(BaseModel):
     assigned_by: Optional[str] = None
     progress: int
     completed_lessons: List[int] = []
+    attempted_lessons: List[int] = []
+    deadline: Optional[str] = None        # ISO datetime string
+    missed_deadline: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 class CourseOut(CourseBase):
@@ -69,3 +72,4 @@ class AssignRequest(BaseModel):
     user_id: str
     course_id: int
     is_mandatory: bool = True
+    deadline_weeks: Optional[int] = None  # Number of weeks from now

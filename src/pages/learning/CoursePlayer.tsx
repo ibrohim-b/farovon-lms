@@ -8,7 +8,7 @@ import {
     FaArrowLeft, FaCheckCircle, FaLock, FaVideo,
     FaVolumeUp, FaFileAlt, FaQuestionCircle, FaTrophy,
     FaPlayCircle, FaCheck, FaTimes, FaCircle,
-    FaMedal, FaChevronDown, FaChevronRight,
+    FaMedal, FaChevronDown, FaChevronRight, FaTimesCircle
 } from 'react-icons/fa';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -42,6 +42,7 @@ interface ModuleData {
 interface Enrollment {
     progress: number;
     completed_lessons: number[];
+    attempted_lessons: number[];
     is_mandatory: boolean;
 }
 
@@ -138,7 +139,7 @@ const CoursePlayer: React.FC = () => {
                 // Allow preview for privileged roles OR the course author
                 const isAuthor = c.author_id === user?.id;
                 if (canPreview || isAuthor) {
-                    c.current_user_enrollment = { progress: 0, completed_lessons: [], is_mandatory: false };
+                    c.current_user_enrollment = { progress: 0, completed_lessons: [], attempted_lessons: [], is_mandatory: false };
                     setIsPreviewMode(true);
                 } else {
                     toast.error('You are not enrolled in this course.');
@@ -148,18 +149,19 @@ const CoursePlayer: React.FC = () => {
             }
 
             setCourse(c);
-            setExpandedModules(new Set(c.modules.map(m => m.id)));
+            setExpandedModules(new Set((c.modules ?? []).map(m => m.id)));
 
-            const flat = c.modules.flatMap(m => m.lessons);
-            const completed = c.current_user_enrollment.completed_lessons ?? [];
+            const flat = (c.modules ?? []).flatMap(m => m.lessons ?? []);
+            const completed = c.current_user_enrollment?.completed_lessons ?? [];
             if (flat.length > 0 && !isPreviewMode && completed.length === flat.length) {
                 setCourseComplete(true);
                 setActiveLesson(flat[flat.length - 1]);
             } else {
                 setActiveLesson(flat[0] ?? null);
             }
-        } catch {
-            toast.error('Failed to load course.');
+        } catch (err: any) {
+            const msg = err?.response?.data?.detail || 'Failed to load course.';
+            toast.error(msg);
             navigate('/courses');
         } finally {
             setLoading(false);
@@ -173,16 +175,22 @@ const CoursePlayer: React.FC = () => {
         [enrollment]);
 
     /**
-     * A lesson is locked if there is ANY preceding mandatory lesson
-     * (anywhere in the course, in flat order) that is not yet completed.
+     * A lesson is locked if ANY preceding lesson in flat order
+     * has not been completed yet EXCEPT for EXAMs which merely
+     * require an attempt to unlock the NEXT lesson.
      */
     const isLocked = useCallback((lesson: LessonData) => {
         if (!course || !enrollment) return false;
         const flat = course.modules.flatMap(m => m.lessons);
         const idx = flat.findIndex(l => l.id === lesson.id);
         if (idx <= 0) return false;
-        const precedingMandatory = flat.slice(0, idx).filter(l => l.is_mandatory);
-        return precedingMandatory.some(l => !isCompleted(l.id));
+
+        // Every lesson before this one must be either completed or (if EXAM) attempted
+        return flat.slice(0, idx).some(l => {
+            const done = isCompleted(l.id);
+            const attempted = enrollment.attempted_lessons?.includes(l.id);
+            return !done && !attempted;
+        });
     }, [course, enrollment, isCompleted]);
 
     const handleMarkComplete = async (shouldNavigate = true) => {
@@ -230,13 +238,36 @@ const CoursePlayer: React.FC = () => {
 
         if (activeLesson.type === 'EXAM') {
             const required = activeLesson.content_data.pass_percentage ?? course?.pass_percentage ?? 80;
-            if (pct >= required) {
+            const passed = pct >= required;
+
+            // Record attempt in background
+            api.post(`/courses/${course?.id}/lessons/${activeLesson.id}/quiz-attempt`, null, {
+                params: { score: pct, passed }
+            }).then(() => {
+                // Update local attempted_lessons
+                setCourse(prev => {
+                    if (!prev?.current_user_enrollment) return prev;
+                    const att = prev.current_user_enrollment.attempted_lessons ?? [];
+                    if (!att.includes(activeLesson.id)) {
+                        return { ...prev, current_user_enrollment: { ...prev.current_user_enrollment, attempted_lessons: [...att, activeLesson.id] } };
+                    }
+                    return prev;
+                });
+            }).catch(() => { });
+
+            if (passed) {
                 toast.success(`Passed with ${pct}%! 🎉`);
+                // EXAM passed: mark lesson as fully complete
                 handleMarkComplete(false);
             } else {
-                toast.error(`${pct}% — need ${required}% to pass. Try again!`);
+                toast.error(`${pct}% — you did not reach the passing score of ${required}%. You can still proceed or retry.`);
+                // Note: we DON'T call handleMarkComplete here, so status icon stays RED/FAILED
             }
         } else {
+            // QUIZ: auto-pass on submission
+            api.post(`/courses/${course?.id}/lessons/${activeLesson.id}/quiz-attempt`, null, {
+                params: { score: pct, passed: true }
+            }).catch(() => { });
             handleMarkComplete(false);
         }
     };
@@ -335,7 +366,8 @@ const CoursePlayer: React.FC = () => {
                                                     <span className={`shrink-0 ${active ? 'text-white' : done ? 'text-green-500' : locked ? 'text-gray-300' : 'text-gray-400'}`}>
                                                         {done ? <FaCheckCircle size={14} />
                                                             : locked ? <FaLock size={12} />
-                                                                : <FaPlayCircle size={14} />}
+                                                                : enrollment.attempted_lessons?.includes(les.id) ? <FaTimes size={12} className="text-red-400" />
+                                                                    : <FaPlayCircle size={14} />}
                                                     </span>
 
                                                     <div className="flex-1 min-w-0">
@@ -374,20 +406,19 @@ const CoursePlayer: React.FC = () => {
                     </div>
                 )}
 
-                <div className="flex-1 overflow-y-auto">
-
-                    {/* Course-complete banner (non-blocking — lesson content still shown below) */}
+                <div className="flex-1 overflow-y-auto relative">
+                    {/* Course-complete banner (sticky at top) */}
                     {courseComplete && (
-                        <div className="max-w-4xl mx-auto mx-4 mt-6 mx-10 px-10">
-                            <div className="flex items-center gap-5 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-2xl px-6 py-4 shadow-sm">
-                                <span className="text-4xl">🏆</span>
+                        <div className="sticky top-0 left-0 right-0 z-30 px-10 py-4 bg-white/80 backdrop-blur border-b border-green-100 shadow-sm animate-in slide-in-from-top duration-500">
+                            <div className="max-w-4xl mx-auto flex items-center gap-5">
+                                <span className="text-3xl">🏆</span>
                                 <div className="flex-1">
-                                    <p className="font-black text-green-800 text-lg">Course Complete!</p>
-                                    <p className="text-green-700 text-sm">You've completed <strong>{course.title}</strong>. You can review any lesson below.</p>
+                                    <p className="font-black text-green-800 text-base leading-tight">Course Complete!</p>
+                                    <p className="text-green-700 text-xs mt-0.5">You've completed <strong>{course.title}</strong>. You can review any lesson below.</p>
                                 </div>
                                 <button
                                     onClick={() => navigate('/courses')}
-                                    className="px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl text-sm transition-all shrink-0 shadow-md"
+                                    className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl text-xs transition-all shrink-0 shadow-md"
                                 >
                                     ← Library
                                 </button>
@@ -478,8 +509,8 @@ const CoursePlayer: React.FC = () => {
                                             </div>
                                         )}
 
-                                        {/* Already passed notice */}
-                                        {isCompleted(activeLesson.id) && (
+                                        {/* Status notice */}
+                                        {isCompleted(activeLesson.id) ? (
                                             <div className="flex items-center gap-4 bg-green-50 border border-green-100 rounded-2xl p-5">
                                                 <FaCheckCircle className="text-green-500 shrink-0" size={22} />
                                                 <p className="font-bold text-green-800">
@@ -487,7 +518,15 @@ const CoursePlayer: React.FC = () => {
                                                     {' '}You can review your answers below.
                                                 </p>
                                             </div>
-                                        )}
+                                        ) : (activeLesson.type === 'EXAM' && submitted && score < (activeLesson.content_data.pass_percentage ?? course?.pass_percentage ?? 80)) ? (
+                                            <div className="flex items-center gap-4 bg-red-50 border border-red-100 rounded-2xl p-5">
+                                                <FaTimesCircle className="text-red-500 shrink-0" size={22} />
+                                                <p className="font-bold text-red-800">
+                                                    You scored {score}% — you need {activeLesson.content_data.pass_percentage ?? course?.pass_percentage ?? 80}% to pass.
+                                                    {' '}You can review your answers and retry, or proceed to the next lesson.
+                                                </p>
+                                            </div>
+                                        ) : null}
 
                                         {/* Questions */}
                                         {(activeLesson.content_data.questions?.length ?? 0) === 0 ? (

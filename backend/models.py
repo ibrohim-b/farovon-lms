@@ -87,10 +87,27 @@ class Enrollment(Base):
     progress = Column(Integer, default=0) # 0-100
     completed_lessons = Column(JSON, default=list) # Array of lesson IDs
     completed_at = Column(DateTime, nullable=True)
+    deadline = Column(DateTime, nullable=True)  # Set when HR/Mentor assigns with a deadline
+    missed_deadline = Column(Boolean, default=False)  # Flagged true if completed after deadline
 
     user = relationship("User", foreign_keys=[user_id])
     course = relationship("Course", back_populates="enrollments")
     assigner = relationship("User", foreign_keys=[assigned_by])
+
+class QuizAttempt(Base):
+    __tablename__ = "quiz_attempts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String, ForeignKey("users.id"))
+    lesson_id = Column(Integer, ForeignKey("lessons.id"))
+    course_id = Column(Integer, ForeignKey("courses.id"))
+    score = Column(Integer)  # 0-100
+    passed = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    user = relationship("User")
+    lesson = relationship("Lesson")
+    course = relationship("Course")
 
 class ThreadStatusEnum(str, enum.Enum):
     OPEN = "OPEN"
