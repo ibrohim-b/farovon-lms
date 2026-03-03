@@ -143,7 +143,7 @@ const CoursesList: React.FC = () => {
                         const mandatory = course.current_user_enrollment?.is_mandatory;
                         const deadline = course.current_user_enrollment?.deadline;
                         const missedDeadline = course.current_user_enrollment?.missed_deadline;
-                        const isLockedOptional = isGated && !mandatory;
+                        const isLockedOptional = isGated && !mandatory && progress < 100;
                         const isMine = course.author_id === user?.id;
 
                         return (
@@ -168,9 +168,15 @@ const CoursesList: React.FC = () => {
                                         {course.status}
                                     </span>
                                     {mandatory && (
-                                        <span className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full bg-red-500 text-white">
+                                        <span className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full bg-red-500 text-white shadow-lg">
                                             <FaLock size={9} /> Required
                                         </span>
+                                    )}
+                                    {deadline && (
+                                        <div className={`absolute ${mandatory ? 'top-10' : 'top-3'} right-3 flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full shadow-lg ${missedDeadline ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'}`}>
+                                            {missedDeadline ? <FaExclamationTriangle size={10} /> : <FaClock size={10} />}
+                                            {missedDeadline ? 'Missed' : formatDeadline(deadline)}
+                                        </div>
                                     )}
                                     {progress === 100 && (
                                         <div className="absolute inset-0 bg-green-600/10 flex items-center justify-center backdrop-blur-[1px]">
@@ -194,15 +200,7 @@ const CoursesList: React.FC = () => {
                                     </h3>
                                     <p className="text-sm text-gray-500 line-clamp-2 flex-1 mb-3">{course.description}</p>
 
-                                    {/* Deadline badge */}
-                                    {deadline && (
-                                        <div className={`flex items-center gap-1.5 text-xs font-semibold mb-3 ${missedDeadline ? 'text-red-600' : 'text-amber-600'}`}>
-                                            {missedDeadline
-                                                ? <><FaExclamationTriangle size={10} /> Missed deadline · {formatDeadline(deadline)}</>
-                                                : <><FaClock size={10} /> Due: {formatDeadline(deadline)}</>
-                                            }
-                                        </div>
-                                    )}
+
 
                                     {/* Stats row */}
                                     <div className="flex items-center gap-4 text-xs font-semibold text-gray-400 mb-4">
@@ -228,7 +226,7 @@ const CoursesList: React.FC = () => {
 
                                     {/* Action */}
                                     {enrolled ? (
-                                        isGated && !mandatory ? (
+                                        isLockedOptional ? (
                                             // Already enrolled in optional course but mandatory ones are pending
                                             <div title="Complete your mandatory courses first to unlock optional ones.">
                                                 <Button variant="ghost" fullWidth disabled>
@@ -254,7 +252,7 @@ const CoursesList: React.FC = () => {
                                     ) : isGated && !mandatory ? (
                                         <div title="Complete your mandatory courses first to unlock optional ones.">
                                             <Button variant="ghost" fullWidth disabled>
-                                                <FaLock className="mr-1.5" size={11} /> Locked
+                                                <FaLock className="mr-1.5" size={11} /> Locked until mandatory done
                                             </Button>
                                         </div>
                                     ) : (

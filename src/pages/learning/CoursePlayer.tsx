@@ -8,7 +8,7 @@ import {
     FaArrowLeft, FaCheckCircle, FaLock, FaVideo,
     FaVolumeUp, FaFileAlt, FaQuestionCircle, FaTrophy,
     FaPlayCircle, FaCheck, FaTimes, FaCircle,
-    FaMedal, FaChevronDown, FaChevronRight, FaTimesCircle
+    FaMedal, FaChevronDown, FaChevronRight, FaTimesCircle, FaClock, FaExclamationTriangle
 } from 'react-icons/fa';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -44,6 +44,8 @@ interface Enrollment {
     completed_lessons: number[];
     attempted_lessons: number[];
     is_mandatory: boolean;
+    deadline?: string | null;
+    missed_deadline?: boolean;
 }
 
 interface CourseData {
@@ -431,11 +433,30 @@ const CoursePlayer: React.FC = () => {
                         <div className="pb-28">
                             {/* Lesson Header Banner */}
                             <div className="bg-white border-b border-gray-100 px-10 py-7 mb-0">
-                                <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest mb-3 ${TYPE_META[activeLesson.type]?.color ?? 'text-gray-500'}`}>
-                                    {TYPE_META[activeLesson.type]?.icon}
-                                    {TYPE_META[activeLesson.type]?.label ?? activeLesson.type} Lesson
-                                </span>
-                                <h2 className="text-3xl font-black text-gray-900">{activeLesson.title}</h2>
+                                <div className="flex justify-between items-start gap-4">
+                                    <div className="flex-1">
+                                        <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest mb-3 ${TYPE_META[activeLesson.type]?.color ?? 'text-gray-500'}`}>
+                                            {TYPE_META[activeLesson.type]?.icon}
+                                            {TYPE_META[activeLesson.type]?.label ?? activeLesson.type} Lesson
+                                        </span>
+                                        <h2 className="text-3xl font-black text-gray-900">{activeLesson.title}</h2>
+                                    </div>
+
+                                    {course.current_user_enrollment?.deadline && !courseComplete && (
+                                        <div className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-2xl border text-sm font-bold ${course.current_user_enrollment.missed_deadline
+                                                ? 'bg-red-50 border-red-100 text-red-600'
+                                                : 'bg-amber-50 border-amber-100 text-amber-600'
+                                            }`}>
+                                            {course.current_user_enrollment.missed_deadline ? <FaExclamationTriangle /> : <FaClock />}
+                                            <div className="text-left leading-tight">
+                                                <p className="text-[10px] uppercase tracking-wider opacity-70">
+                                                    {course.current_user_enrollment.missed_deadline ? 'Missed Deadline' : 'Due Date'}
+                                                </p>
+                                                <p>{new Date(course.current_user_enrollment.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
 
                             <div className="max-w-4xl mx-auto px-10 pt-8">
@@ -632,87 +653,89 @@ const CoursePlayer: React.FC = () => {
                 </div>
 
                 {/* ── BOTTOM ACTION BAR ─────────────────────────────────────── */}
-                {activeLesson && (
-                    <div className="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-gray-200 px-8 py-4 flex items-center justify-between z-20 shadow-[0_-8px_30px_rgba(0,0,0,0.06)]">
-                        <div className="min-w-0">
-                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Now Watching</p>
-                            <p className="font-bold text-gray-900 truncate max-w-sm">{activeLesson.title}</p>
-                        </div>
+                {
+                    activeLesson && (
+                        <div className="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-gray-200 px-8 py-4 flex items-center justify-between z-20 shadow-[0_-8px_30px_rgba(0,0,0,0.06)]">
+                            <div className="min-w-0">
+                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Now Watching</p>
+                                <p className="font-bold text-gray-900 truncate max-w-sm">{activeLesson.title}</p>
+                            </div>
 
-                        <div className="flex items-center gap-3 shrink-0">
-                            {/* Navigate previous */}
-                            {(() => {
-                                const idx = flat.findIndex(l => l.id === activeLesson.id);
-                                return idx > 0 && (
-                                    <button
-                                        onClick={() => setActiveLesson(flat[idx - 1])}
-                                        className="px-4 py-2.5 text-sm font-bold text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-xl transition-all"
-                                    >
-                                        ← Previous
-                                    </button>
-                                );
-                            })()}
+                            <div className="flex items-center gap-3 shrink-0">
+                                {/* Navigate previous */}
+                                {(() => {
+                                    const idx = flat.findIndex(l => l.id === activeLesson.id);
+                                    return idx > 0 && (
+                                        <button
+                                            onClick={() => setActiveLesson(flat[idx - 1])}
+                                            className="px-4 py-2.5 text-sm font-bold text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-xl transition-all"
+                                        >
+                                            ← Previous
+                                        </button>
+                                    );
+                                })()}
 
-                            {isPreviewMode ? (
-                                /* Preview mode: just show Prev/Next navigation */
-                                <div className="flex items-center gap-3">
-                                    <span className="text-xs font-bold text-indigo-500 uppercase tracking-widest px-3 py-2 bg-indigo-50 rounded-xl border border-indigo-200">
-                                        👁️ Preview
-                                    </span>
-                                    {(() => {
-                                        const idx = flat.findIndex(l => l.id === activeLesson.id);
-                                        return idx < flat.length - 1 && (
-                                            <button
-                                                onClick={() => setActiveLesson(flat[idx + 1])}
-                                                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition-all"
-                                            >
-                                                Next →
-                                            </button>
-                                        );
-                                    })()}
-                                </div>
-                            ) : isCompleted(activeLesson.id) ? (
-                                <div className="flex items-center gap-3">
-                                    <span className="flex items-center gap-2 text-green-600 font-bold px-5 py-2.5 bg-green-50 rounded-xl text-sm">
-                                        <FaCheckCircle /> Completed
-                                    </span>
-                                    {(() => {
-                                        const idx = flat.findIndex(l => l.id === activeLesson.id);
-                                        return idx < flat.length - 1 && (
-                                            <button
-                                                onClick={() => setActiveLesson(flat[idx + 1])}
-                                                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition-all"
-                                            >
-                                                Next Lesson →
-                                            </button>
-                                        );
-                                    })()}
-                                </div>
-                            ) : courseComplete ? (
-                                /* In review mode after completion — don't allow re-marking */
-                                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 border-2 border-gray-100 py-2 rounded-xl">
-                                    Review mode
-                                </span>
-                            ) : (
-                                (submitted || !(activeLesson.type === 'QUIZ' || activeLesson.type === 'EXAM')) ? (
-                                    <button
-                                        onClick={() => handleMarkComplete(true)}
-                                        disabled={submitting}
-                                        className="flex items-center gap-2 px-7 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-md shadow-indigo-200 transition-all"
-                                    >
-                                        {submitting ? 'Saving...' : submitted ? 'Continue to Next Lesson →' : 'Mark Complete & Continue →'}
-                                    </button>
-                                ) : (
+                                {isPreviewMode ? (
+                                    /* Preview mode: just show Prev/Next navigation */
+                                    <div className="flex items-center gap-3">
+                                        <span className="text-xs font-bold text-indigo-500 uppercase tracking-widest px-3 py-2 bg-indigo-50 rounded-xl border border-indigo-200">
+                                            👁️ Preview
+                                        </span>
+                                        {(() => {
+                                            const idx = flat.findIndex(l => l.id === activeLesson.id);
+                                            return idx < flat.length - 1 && (
+                                                <button
+                                                    onClick={() => setActiveLesson(flat[idx + 1])}
+                                                    className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition-all"
+                                                >
+                                                    Next →
+                                                </button>
+                                            );
+                                        })()}
+                                    </div>
+                                ) : isCompleted(activeLesson.id) ? (
+                                    <div className="flex items-center gap-3">
+                                        <span className="flex items-center gap-2 text-green-600 font-bold px-5 py-2.5 bg-green-50 rounded-xl text-sm">
+                                            <FaCheckCircle /> Completed
+                                        </span>
+                                        {(() => {
+                                            const idx = flat.findIndex(l => l.id === activeLesson.id);
+                                            return idx < flat.length - 1 && (
+                                                <button
+                                                    onClick={() => setActiveLesson(flat[idx + 1])}
+                                                    className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition-all"
+                                                >
+                                                    Next Lesson →
+                                                </button>
+                                            );
+                                        })()}
+                                    </div>
+                                ) : courseComplete ? (
+                                    /* In review mode after completion — don't allow re-marking */
                                     <span className="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 border-2 border-gray-100 py-2 rounded-xl">
-                                        Complete lesson content to proceed
+                                        Review mode
                                     </span>
-                                )
-                            )}
+                                ) : (
+                                    (submitted || !(activeLesson.type === 'QUIZ' || activeLesson.type === 'EXAM')) ? (
+                                        <button
+                                            onClick={() => handleMarkComplete(true)}
+                                            disabled={submitting}
+                                            className="flex items-center gap-2 px-7 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-md shadow-indigo-200 transition-all"
+                                        >
+                                            {submitting ? 'Saving...' : submitted ? 'Continue to Next Lesson →' : 'Mark Complete & Continue →'}
+                                        </button>
+                                    ) : (
+                                        <span className="text-xs font-bold text-gray-400 uppercase tracking-widest px-4 border-2 border-gray-100 py-2 rounded-xl">
+                                            Complete lesson content to proceed
+                                        </span>
+                                    )
+                                )}
+                            </div>
                         </div>
-                    </div>
-                )}
-            </main>
-        </div>
+                    )
+                }
+            </main >
+        </div >
     );
 };
 

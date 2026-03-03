@@ -3,7 +3,7 @@ import Modal from '../common/Modal';
 import Button from '../common/Button';
 import api from '../../services/api';
 import { toast } from 'react-toastify';
-import { FaUserCheck, FaUserTimes, FaSearch, FaShieldAlt, FaRegCheckCircle } from 'react-icons/fa';
+import { FaUserCheck, FaUserTimes, FaSearch, FaShieldAlt, FaRegCheckCircle, FaClock } from 'react-icons/fa';
 
 interface User {
     id: string;
@@ -18,6 +18,8 @@ interface Enrollment {
     is_mandatory: boolean;
     assigned_by?: string;
     progress: number;
+    deadline?: string | null;
+    missed_deadline?: boolean;
 }
 
 interface AssignCourseModalProps {
@@ -49,6 +51,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({
     const [search, setSearch] = useState('');
     const [isMandatory, setIsMandatory] = useState(true);
     const [roleFilter, setRoleFilter] = useState<string>('ALL');
+    const [deadlineWeeks, setDeadlineWeeks] = useState<number | ''>('');
 
     const fetchData = async () => {
         setLoading(true);
@@ -83,6 +86,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({
                 user_id: userId,
                 course_id: courseId,
                 is_mandatory: newMandatory,
+                deadline_weeks: newMandatory && deadlineWeeks ? Number(deadlineWeeks) : undefined,
             });
             toast.success(`Course assigned to user!`);
             await fetchData();
@@ -158,6 +162,29 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({
                     </div>
                 </div>
 
+                {/* Deadline Input (only for mandatory) */}
+                {isMandatory && (
+                    <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                        <FaClock className="text-blue-500 shrink-0" size={18} />
+                        <div className="flex-1">
+                            <p className="text-sm font-semibold text-blue-800">Completion Deadline</p>
+                            <p className="text-xs text-blue-600">Set a time limit for completing this course. Leave empty for no deadline.</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                            <input
+                                type="number"
+                                min={1}
+                                max={52}
+                                placeholder="—"
+                                value={deadlineWeeks}
+                                onChange={e => setDeadlineWeeks(e.target.value ? parseInt(e.target.value) : '')}
+                                className="w-16 px-3 py-1.5 text-sm text-center border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                            />
+                            <span className="text-sm text-blue-700 font-medium">weeks</span>
+                        </div>
+                    </div>
+                )}
+
                 {/* Filters */}
                 <div className="flex gap-3">
                     <div className="relative flex-1">
@@ -176,8 +203,8 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({
                                 key={role}
                                 onClick={() => setRoleFilter(role)}
                                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${roleFilter === role
-                                        ? 'bg-white text-blue-600 shadow-sm'
-                                        : 'text-gray-500 hover:text-gray-700'
+                                    ? 'bg-white text-blue-600 shadow-sm'
+                                    : 'text-gray-500 hover:text-gray-700'
                                     }`}
                             >
                                 {role}
@@ -209,8 +236,8 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({
                                     <div
                                         key={user.id}
                                         className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${isAssigned
-                                                ? 'bg-blue-50 border-blue-100'
-                                                : 'bg-white border-gray-100 hover:border-gray-200 hover:bg-gray-50'
+                                            ? 'bg-blue-50 border-blue-100'
+                                            : 'bg-white border-gray-100 hover:border-gray-200 hover:bg-gray-50'
                                             }`}
                                     >
                                         {/* Avatar */}
@@ -232,7 +259,7 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({
 
                                         {/* Status */}
                                         {isAssigned && (
-                                            <div className="shrink-0 flex items-center gap-1.5 text-xs">
+                                            <div className="shrink-0 flex items-center gap-1.5 text-xs flex-wrap justify-end">
                                                 {enrollment?.is_mandatory ? (
                                                     <span className="flex items-center gap-1 px-2 py-1 bg-red-100 text-red-600 rounded-full font-medium">
                                                         🔒 Mandatory
@@ -240,6 +267,13 @@ const AssignCourseModal: React.FC<AssignCourseModalProps> = ({
                                                 ) : (
                                                     <span className="flex items-center gap-1 px-2 py-1 bg-green-100 text-green-600 rounded-full font-medium">
                                                         <FaRegCheckCircle size={10} /> Optional
+                                                    </span>
+                                                )}
+                                                {enrollment?.deadline && (
+                                                    <span className={`flex items-center gap-1 px-2 py-1 rounded-full font-medium ${enrollment.missed_deadline ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'
+                                                        }`}>
+                                                        <FaClock size={9} />
+                                                        {enrollment.missed_deadline ? 'Missed' : new Date(enrollment.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                                                     </span>
                                                 )}
                                                 <span className="text-gray-400">{enrollment?.progress || 0}%</span>

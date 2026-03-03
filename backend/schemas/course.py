@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 from typing import List, Optional, Any, Dict
+import datetime
 
 class LessonBase(BaseModel):
     title: str
@@ -57,7 +58,7 @@ class EnrollmentOut(BaseModel):
     progress: int
     completed_lessons: List[int] = []
     attempted_lessons: List[int] = []
-    deadline: Optional[str] = None        # ISO datetime string
+    deadline: Optional[datetime.datetime] = None
     missed_deadline: bool = False
     model_config = ConfigDict(from_attributes=True)
 

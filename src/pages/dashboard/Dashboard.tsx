@@ -6,7 +6,7 @@ import MainLayout from '../../components/layout/MainLayout';
 import Card from '../../components/common/Card';
 import ProgressBar from '../../components/common/ProgressBar';
 import Badge from '../../components/common/Badge';
-import { FaStar, FaMedal } from 'react-icons/fa';
+import { FaStar, FaMedal, FaClock, FaExclamationTriangle } from 'react-icons/fa';
 import api from '../../services/api';
 import Button from '../../components/common/Button';
 
@@ -16,6 +16,8 @@ interface Enrollment {
     status: string;
     is_mandatory: boolean;
     progress?: number;
+    deadline?: string | null;
+    missed_deadline?: boolean;
 }
 
 interface Course {
@@ -47,7 +49,7 @@ const Dashboard: React.FC = () => {
             try {
                 const coursesResponse = await api.get('/courses');
                 setCourses(coursesResponse.data);
-                
+
                 if (user?.role === 'HR' || user?.role === 'ADMIN') {
                     const analyticsResponse = await api.get('/analytics/overview');
                     setAnalytics(analyticsResponse.data);
@@ -84,6 +86,11 @@ const Dashboard: React.FC = () => {
             console.error("Failed to enroll", error);
         }
     }
+
+    const formatDeadline = (deadline: string) => {
+        const d = new Date(deadline);
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    };
 
     const renderStudentDashboard = () => {
         const mandatoryCourses = courses.filter(c => c.current_user_enrollment?.is_mandatory && (c.current_user_enrollment.progress ?? 0) < 100);
@@ -123,6 +130,14 @@ const Dashboard: React.FC = () => {
                                                         <Badge variant="danger" size="sm">Required</Badge>
                                                         <span className="text-[10px] font-bold text-gray-400">{(course.current_user_enrollment?.progress ?? 0)}% COMPLETE</span>
                                                     </div>
+                                                    {course.current_user_enrollment?.deadline && (
+                                                        <div className={`flex items-center gap-1.5 text-xs font-semibold mt-2 ${course.current_user_enrollment.missed_deadline ? 'text-red-600' : 'text-amber-600'}`}>
+                                                            {course.current_user_enrollment.missed_deadline
+                                                                ? <><FaExclamationTriangle size={10} /> Missed deadline · {formatDeadline(course.current_user_enrollment.deadline)}</>
+                                                                : <><FaClock size={10} /> Due: {formatDeadline(course.current_user_enrollment.deadline)}</>
+                                                            }
+                                                        </div>
+                                                    )}
                                                 </div>
                                                 <Button size="sm" variant="primary" onClick={() => navigate(`/courses/${course.id}/learn`)}>
                                                     {(course.current_user_enrollment?.progress ?? 0) > 0 ? "Continue →" : "Start →"}
@@ -148,7 +163,15 @@ const Dashboard: React.FC = () => {
                                         <Card key={course.id} hoverable className="p-5 flex flex-col justify-between h-full">
                                             <div>
                                                 <h3 className="font-semibold text-gray-800 mb-2">{course.title}</h3>
-                                                <p className="text-sm text-gray-500 line-clamp-2 mb-4">{course.description}</p>
+                                                <p className="text-sm text-gray-500 line-clamp-2 mb-2">{course.description}</p>
+                                                {course.current_user_enrollment?.deadline && (
+                                                    <div className={`flex items-center gap-1.5 text-[10px] font-semibold mb-3 ${course.current_user_enrollment.missed_deadline ? 'text-red-600' : 'text-amber-600'}`}>
+                                                        {course.current_user_enrollment.missed_deadline
+                                                            ? <><FaExclamationTriangle size={9} /> Missed deadline</>
+                                                            : <><FaClock size={9} /> Due: {formatDeadline(course.current_user_enrollment.deadline)}</>
+                                                        }
+                                                    </div>
+                                                )}
                                             </div>
                                             <div className="mt-auto">
                                                 <ProgressBar progress={course.current_user_enrollment?.progress ?? 0} height="h-1.5" showText={false} color={(course.current_user_enrollment?.progress ?? 0) === 100 ? "bg-green-500" : "bg-blue-500"} />
@@ -252,35 +275,35 @@ const Dashboard: React.FC = () => {
                     ))}
                 </div>
 
-            {/* Published Courses */}
-            <div>
-                <div className="flex justify-between items-center mb-4">
-                    <h2 className="text-xl font-bold text-gray-800">{isHR ? 'All Courses' : 'Your Courses'}</h2>
-                    <div className="flex gap-3 items-center">
-                        {isHR && <Button size="sm" variant="outline" onClick={() => navigate('/admin/analytics')}>View Analytics →</Button>}
-                        <a href="/manage/courses" className="text-sm text-blue-600 hover:underline font-medium">Manage all →</a>
+                {/* Published Courses */}
+                <div>
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-xl font-bold text-gray-800">{isHR ? 'All Courses' : 'Your Courses'}</h2>
+                        <div className="flex gap-3 items-center">
+                            {isHR && <Button size="sm" variant="outline" onClick={() => navigate('/admin/analytics')}>View Analytics →</Button>}
+                            <a href="/manage/courses" className="text-sm text-blue-600 hover:underline font-medium">Manage all →</a>
+                        </div>
                     </div>
+                    {courses.length === 0 ? (
+                        <Card className="p-8 text-center bg-gray-50 border-dashed">
+                            <p className="text-gray-500">No courses yet. <a href="/manage/courses" className="text-blue-600 hover:underline">Create your first course</a>.</p>
+                        </Card>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {courses.slice(0, 4).map(course => (
+                                <Card key={course.id} className="p-5">
+                                    <h3 className="font-semibold text-gray-800 truncate mb-1">{course.title}</h3>
+                                    <p className="text-sm text-gray-500 line-clamp-2 mb-3">{course.description}</p>
+                                    <div className="flex justify-between items-center">
+                                        <Badge variant="gray" size="sm">{course.author_id === user?.id ? 'Your Course' : 'Shared'}</Badge>
+                                        <a href={`/courses/${course.id}/edit`} className="text-xs text-blue-600 hover:underline">Edit →</a>
+                                    </div>
+                                </Card>
+                            ))}
+                        </div>
+                    )}
                 </div>
-                {courses.length === 0 ? (
-                    <Card className="p-8 text-center bg-gray-50 border-dashed">
-                        <p className="text-gray-500">No courses yet. <a href="/manage/courses" className="text-blue-600 hover:underline">Create your first course</a>.</p>
-                    </Card>
-                ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {courses.slice(0, 4).map(course => (
-                            <Card key={course.id} className="p-5">
-                                <h3 className="font-semibold text-gray-800 truncate mb-1">{course.title}</h3>
-                                <p className="text-sm text-gray-500 line-clamp-2 mb-3">{course.description}</p>
-                                <div className="flex justify-between items-center">
-                                    <Badge variant="gray" size="sm">{course.author_id === user?.id ? 'Your Course' : 'Shared'}</Badge>
-                                    <a href={`/courses/${course.id}/edit`} className="text-xs text-blue-600 hover:underline">Edit →</a>
-                                </div>
-                            </Card>
-                        ))}
-                    </div>
-                )}
             </div>
-        </div>
         );
     };
 
@@ -318,26 +341,26 @@ const Dashboard: React.FC = () => {
                     ))}
                 </div>
 
-            {/* Quick Actions */}
-            <div>
-                <h2 className="text-xl font-bold text-gray-800 mb-4">Quick Actions</h2>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    {[
-                        { label: 'View Analytics', href: '/admin/analytics', desc: 'Detailed platform analytics and reports.' },
-                        { label: 'Manage Users', href: '/admin/users', desc: 'Add, edit, or remove platform users.' },
-                        { label: 'Course Library', href: '/courses', desc: 'Browse all published courses.' },
-                        { label: 'Create Course', href: '/manage/courses', desc: 'Build a new training course.' },
-                    ].map(action => (
-                        <a key={action.label} href={action.href}>
-                            <Card hoverable className="p-5 h-full">
-                                <h3 className="font-bold text-gray-800 mb-2">{action.label}</h3>
-                                <p className="text-sm text-gray-500">{action.desc}</p>
-                            </Card>
-                        </a>
-                    ))}
+                {/* Quick Actions */}
+                <div>
+                    <h2 className="text-xl font-bold text-gray-800 mb-4">Quick Actions</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        {[
+                            { label: 'View Analytics', href: '/admin/analytics', desc: 'Detailed platform analytics and reports.' },
+                            { label: 'Manage Users', href: '/admin/users', desc: 'Add, edit, or remove platform users.' },
+                            { label: 'Course Library', href: '/courses', desc: 'Browse all published courses.' },
+                            { label: 'Create Course', href: '/manage/courses', desc: 'Build a new training course.' },
+                        ].map(action => (
+                            <a key={action.label} href={action.href}>
+                                <Card hoverable className="p-5 h-full">
+                                    <h3 className="font-bold text-gray-800 mb-2">{action.label}</h3>
+                                    <p className="text-sm text-gray-500">{action.desc}</p>
+                                </Card>
+                            </a>
+                        ))}
+                    </div>
                 </div>
             </div>
-        </div>
         );
     };
 
