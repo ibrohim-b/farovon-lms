@@ -6,6 +6,7 @@ from backend.database import get_db
 from backend.models import User, Course, Module, Lesson, Enrollment, QuizAttempt
 from backend.schemas.course import CourseOut, CourseCreate, CourseUpdate, AssignRequest
 from backend.deps import get_current_user, require_role
+from backend.routers.gamification import award_tokens, check_and_award_badges
 
 router = APIRouter(prefix="/courses", tags=["courses"])
 
@@ -224,7 +225,8 @@ async def complete_lesson(course_id: int, lesson_id: int, current_user: User = D
         enrollment.completed_lessons = []
         
     completed = list(enrollment.completed_lessons)
-    if lesson_id not in completed:
+    is_new_completion = lesson_id not in completed
+    if is_new_completion:
         completed.append(lesson_id)
         enrollment.completed_lessons = completed
         
@@ -234,15 +236,28 @@ async def complete_lesson(course_id: int, lesson_id: int, current_user: User = D
             
         if enrollment.progress == 100:
             enrollment.completed_at = datetime.datetime.utcnow()
-            # Check if deadline was missed
             if enrollment.deadline and not enrollment.missed_deadline:
                 if datetime.datetime.utcnow() > enrollment.deadline:
                     enrollment.missed_deadline = True
-            
+
+        # — Award G-Tokens —
+        awarded = 10
+        award_tokens(current_user.id, 10, "lesson_complete", db, {"lesson_id": lesson_id, "course_id": course_id})
+        if enrollment.progress == 100:
+            awarded += 100
+            award_tokens(current_user.id, 100, "course_complete", db, {"course_id": course_id})
+        new_badges = check_and_award_badges(current_user.id, db)
+
         db.commit()
         db.refresh(enrollment)
         
-    return {"status": "success", "progress": enrollment.progress, "completed_lessons": enrollment.completed_lessons}
+    return {
+        "status": "success", 
+        "progress": enrollment.progress, 
+        "completed_lessons": enrollment.completed_lessons,
+        "points_awarded": awarded if is_new_completion else 0,
+        "new_badges": new_badges if is_new_completion else []
+    }
 
 @router.post("/{course_id}/lessons/{lesson_id}/quiz-attempt")
 async def record_quiz_attempt(
@@ -253,7 +268,7 @@ async def record_quiz_attempt(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Record a quiz/exam attempt for analytics purposes."""
+    """Record a quiz/exam attempt for analytics purposes. Awards tokens on pass."""
     attempt = QuizAttempt(
         user_id=current_user.id,
         lesson_id=lesson_id,
@@ -262,5 +277,17 @@ async def record_quiz_attempt(
         passed=passed,
     )
     db.add(attempt)
+
+    awarded = 0
+    new_badges = []
+    # Award tokens only on pass, first-try check is handled by badge logic
+    if passed:
+        lesson = db.query(Lesson).filter(Lesson.id == lesson_id).first()
+        lesson_type = lesson.type.value if lesson else "QUIZ"
+        delta = 50 if lesson_type == "EXAM" else 25
+        awarded = delta
+        award_tokens(current_user.id, delta, f"{lesson_type.lower()}_pass", db, {"lesson_id": lesson_id, "score": score})
+        new_badges = check_and_award_badges(current_user.id, db)
+
     db.commit()
-    return {"status": "recorded"}
+    return {"status": "recorded", "points_awarded": awarded, "new_badges": new_badges}

@@ -1,95 +1,282 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import MainLayout from '../../components/layout/MainLayout';
-import Card from '../../components/common/Card';
 import Button from '../../components/common/Button';
-import { useMotivation } from '../../hooks/useMotivation';
+import api from '../../services/api';
 import { toast } from 'react-toastify';
-import { FaStar, FaCoffee, FaGift, FaBook, FaHeadphones } from 'react-icons/fa';
 
-interface Reward {
+
+interface ShopItem {
     id: string;
     name: string;
+    tagline: string;
     cost: number;
-    icon: React.ReactNode;
-    description: string;
+    type: string;
+    emoji: string;
     color: string;
+    can_afford: boolean;
+    already_owned: boolean;
+    monthly_limit_reached: boolean;
 }
 
-const REWARDS: Reward[] = [
-    { id: '1', name: 'Free Coffee Token', cost: 100, icon: <FaCoffee size={32} />, description: 'Redeemable at the company cafeteria.', color: 'text-amber-700 bg-amber-100' },
-    { id: '2', name: 'Amazon Gift Card ($10)', cost: 500, icon: <FaGift size={32} />, description: 'Digital gift card sent to your email.', color: 'text-orange-600 bg-orange-100' },
-    { id: '3', name: 'Premium Tech Book', cost: 1000, icon: <FaBook size={32} />, description: 'Order any O\'Reilly book on us.', color: 'text-blue-600 bg-blue-100' },
-    { id: '4', name: 'Noise-Cancelling Headphones', cost: 5000, icon: <FaHeadphones size={32} />, description: 'Sony WH-1000XM5. Limit 1 per year.', color: 'text-gray-800 bg-gray-200' },
-];
+interface ShopData {
+    balance: number;
+    items: ShopItem[];
+}
+
+interface PurchaseHistory {
+    id: number;
+    item_name: string;
+    emoji: string;
+    color: string;
+    cost: number;
+    status: string;
+    review_note: string | null;
+    created_at: string;
+}
 
 const RewardsExchange: React.FC = () => {
-    const { points, redeemReward } = useMotivation();
+    const [data, setData] = useState<ShopData | null>(null);
+    const [history, setHistory] = useState<PurchaseHistory[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [purchasing, setPurchasing] = useState<string | null>(null);
 
-    const handleRedeem = (reward: Reward) => {
-        if (points < reward.cost) {
-            toast.error('Not enough points to redeem this reward.');
-            return;
-        }
+    const load = () => {
+        Promise.all([
+            api.get('/gamification/shop'),
+            api.get('/gamification/shop/my-requests')
+        ])
+            .then(([shopRes, historyRes]) => {
+                setData(shopRes.data);
+                setHistory(historyRes.data);
+            })
+            .catch(() => toast.error('Failed to load shop data.'))
+            .finally(() => setLoading(false));
+    };
 
-        // Attempt local state mock redemption
-        if (redeemReward(reward.cost)) {
-            toast.success(`Successfully redeemed: ${reward.name}! Further instructions sent to your email.`);
-        } else {
-            toast.error('Redemption failed due to an error.');
+    useEffect(() => { load(); }, []);
+
+    const handlePurchase = async (item: ShopItem) => {
+        if (!item.can_afford) { toast.error('Insufficient points.'); return; }
+        if (item.already_owned) { toast.info('You already own this item.'); return; }
+        if (item.monthly_limit_reached) { toast.info('Monthly limit reached for this item.'); return; }
+
+        setPurchasing(item.id);
+        try {
+            const res = await api.post(`/gamification/shop/purchase/${item.id}`);
+            load(); // reload balance + ownership + history
+            if (res.data.status === 'PENDING') {
+                toast.info(`Request sent for ${item.name}! Pending approval.`);
+            } else {
+                toast.success(`${item.name} activated! 🎉`);
+            }
+        } catch (e: any) {
+            toast.error(e.response?.data?.detail || 'Purchase failed.');
+        } finally {
+            setPurchasing(null);
         }
     };
 
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="flex items-center justify-center h-64">
+                    <div className="w-8 h-8 border-4 border-violet-500 border-t-transparent rounded-full animate-spin" />
+                </div>
+            </MainLayout>
+        );
+    }
+
     return (
         <MainLayout>
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Rewards Exchange</h1>
-                    <p className="text-gray-500 mt-1">Spend your hard-earned points on great perks.</p>
-                </div>
 
-                <Card className="px-6 py-3 bg-[var(--color-primary)] text-white border-0 flex items-center space-x-3">
-                    <div className="bg-yellow-400 p-2 rounded-full text-yellow-800">
-                        <FaStar size={24} />
-                    </div>
+
+            {/* Hero header */}
+            <div className="relative rounded-3xl overflow-hidden mb-8 bg-gradient-to-br from-gray-950 via-violet-950 to-gray-950 px-8 py-10">
+                {/* Decorative orb */}
+                <div className="absolute top-0 right-8 w-56 h-56 bg-violet-600/20 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute bottom-0 left-16 w-40 h-40 bg-indigo-600/10 rounded-full blur-2xl pointer-events-none" />
+
+                <p className="text-violet-400 text-[10px] font-black uppercase tracking-[0.25em] mb-2">
+                    Learning Rewards
+                </p>
+                <h1
+                    className="text-4xl font-black text-white mb-3"
+                    style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                >
+                    Rewards Shop
+                </h1>
+                <p className="text-gray-400 text-sm max-w-lg">
+                    Exchange points for exclusive benefits, aesthetic upgrades, and real rewards.
+                    Your hard work, acknowledged.
+                </p>
+
+                {/* Balance chip */}
+                <div className="mt-6 inline-flex items-center gap-2.5 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5">
+                    <span className="text-yellow-400 text-lg">⭐</span>
                     <div>
-                        <p className="text-sm font-medium opacity-90">Current Balance</p>
-                        <p className="text-2xl font-bold">{points} pts</p>
+                        <p className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider">Balance</p>
+                        <p
+                            className="text-white font-black text-xl tabular-nums leading-none"
+                            style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                        >
+                            {(data?.balance ?? 0).toLocaleString()} pts
+                        </p>
                     </div>
-                </Card>
+                </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {REWARDS.map(reward => (
-                    <Card key={reward.id} className="flex flex-col h-full text-center">
-                        <div className={`h-32 flex items-center justify-center rounded-t-lg mx-1 mt-1 ${reward.color}`}>
-                            {reward.icon}
-                        </div>
-
-                        <div className="p-5 flex flex-col flex-1">
-                            <h3 className="font-bold text-gray-900 mb-1">{reward.name}</h3>
-                            <p className="text-xs text-gray-500 mb-4 h-10">{reward.description}</p>
-
-                            <div className="mt-auto pt-4 border-t border-gray-100">
-                                <div className="flex justify-between items-center mb-4 text-sm">
-                                    <span className="text-gray-600">Cost:</span>
-                                    <span className="font-bold text-[var(--color-primary)] flex items-center">
-                                        <FaStar className="text-yellow-400 mr-1" /> {reward.cost} pts
+            {/* Shop items */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {(data?.items ?? []).map(item => {
+                    const unavailable = !item.can_afford || item.already_owned || item.monthly_limit_reached;
+                    return (
+                        <div
+                            key={item.id}
+                            className={`relative rounded-2xl overflow-hidden border transition-all duration-300 ${unavailable
+                                ? 'border-gray-100 opacity-80'
+                                : 'border-gray-200 hover:border-violet-300 hover:shadow-xl hover:shadow-violet-100/50'
+                                }`}
+                        >
+                            {/* Gradient banner */}
+                            <div className={`h-36 bg-gradient-to-br ${item.color} flex items-center justify-center relative overflow-hidden`}>
+                                <div className="absolute inset-0 bg-black/10" />
+                                <span className="text-5xl relative z-10 drop-shadow-xl">{item.emoji}</span>
+                                {item.type === 'permanent' && item.already_owned && (
+                                    <span className="absolute top-3 right-3 bg-green-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                                        Owned
                                     </span>
+                                )}
+                                {item.type === 'consumable' && (
+                                    <span className="absolute top-3 left-3 bg-black/30 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                                        Consumable
+                                    </span>
+                                )}
+                                {item.type === 'monthly' && (
+                                    <span className="absolute top-3 left-3 bg-black/30 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                                        Monthly
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="p-5 bg-white">
+                                <h3 className="font-black text-gray-900 text-base mb-1">{item.name}</h3>
+                                <p className="text-xs text-gray-500 leading-relaxed mb-4">{item.tagline}</p>
+
+                                <div className="flex items-center justify-between mb-4">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-yellow-400">⭐</span>
+                                        <span
+                                            className="font-black text-gray-900 text-lg tabular-nums"
+                                            style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                                        >
+                                            {item.cost.toLocaleString()}
+                                        </span>
+                                        <span className="text-gray-400 text-xs">pts</span>
+                                    </div>
+                                    {!item.can_afford && !item.already_owned && (
+                                        <span className="text-[10px] text-red-400 font-bold">
+                                            Need {(item.cost - (data?.balance ?? 0)).toLocaleString()} more pts
+                                        </span>
+                                    )}
                                 </div>
 
                                 <Button
                                     fullWidth
-                                    variant={points >= reward.cost ? 'primary' : 'ghost'}
-                                    disabled={points < reward.cost}
-                                    onClick={() => handleRedeem(reward)}
+                                    variant={unavailable ? 'ghost' : 'primary'}
+                                    disabled={unavailable || purchasing === item.id}
+                                    onClick={() => handlePurchase(item)}
                                 >
-                                    {points >= reward.cost ? 'Redeem Now' : 'Not Enough Points'}
+                                    {purchasing === item.id ? 'Processing...' :
+                                        item.already_owned ? '✓ Already Owned' :
+                                            item.monthly_limit_reached ? 'Limit Reached' :
+                                                !item.can_afford ? 'Insufficient Points' :
+                                                    'Redeem →'}
                                 </Button>
                             </div>
                         </div>
-                    </Card>
-                ))}
+                    );
+                })}
             </div>
+
+            {/* Token earn guide */}
+            <div className="mt-8 bg-gray-50 rounded-2xl p-6 border border-gray-100">
+                <h2 className="font-black text-gray-900 mb-4 flex items-center gap-2">
+                    <span>⭐</span> How to Earn Points
+                </h2>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {[
+                        { action: 'Complete a lesson', reward: '+10', icon: '📖' },
+                        { action: 'Pass a quiz', reward: '+25', icon: '✏️' },
+                        { action: 'Pass an exam', reward: '+50', icon: '🎯' },
+                        { action: 'Finish a course', reward: '+100', icon: '🏆' },
+                    ].map(item => (
+                        <div key={item.action} className="bg-white rounded-xl p-4 border border-gray-100 text-center">
+                            <span className="text-2xl">{item.icon}</span>
+                            <p
+                                className="text-violet-600 font-black text-base mt-2"
+                                style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                            >
+                                {item.reward}
+                            </p>
+                            <p className="text-gray-500 text-[11px] mt-0.5">{item.action}</p>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* Request History */}
+            {history.length > 0 && (
+                <div className="mt-8 bg-white rounded-2xl border border-gray-200 overflow-hidden">
+                    <div className="p-6 border-b border-gray-100 bg-gray-50/50">
+                        <h2 className="font-black text-gray-900 flex items-center gap-2">
+                            <span>📦</span> My Requests & History
+                        </h2>
+                    </div>
+                    <table className="w-full text-sm text-left">
+                        <thead className="bg-gray-50/50 text-gray-600 border-b border-gray-100">
+                            <tr>
+                                <th className="px-6 py-3 font-semibold">Date</th>
+                                <th className="px-6 py-3 font-semibold">Item</th>
+                                <th className="px-6 py-3 font-semibold">Cost</th>
+                                <th className="px-6 py-3 font-semibold">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                            {history.map(req => (
+                                <tr key={req.id} className="hover:bg-gray-50 transition-colors">
+                                    <td className="px-6 py-4 whitespace-nowrap text-gray-500 text-xs">
+                                        {new Date(req.created_at).toLocaleDateString()}
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${req.color} flex items-center justify-center text-sm shrink-0`}>
+                                                {req.emoji}
+                                            </div>
+                                            <span className="font-medium text-gray-900">{req.item_name}</span>
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4 font-mono font-bold text-gray-700">
+                                        ⚡ {req.cost}
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${req.status === 'PENDING' ? 'bg-amber-100 text-amber-700' :
+                                                req.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
+                                                    'bg-red-100 text-red-700'
+                                            }`}>
+                                            {req.status}
+                                        </span>
+                                        {req.status === 'REJECTED' && req.review_note && (
+                                            <div className="text-[10px] text-gray-500 mt-1 max-w-[200px] truncate" title={req.review_note}>
+                                                Note: {req.review_note}
+                                            </div>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
         </MainLayout>
     );
 };

@@ -13,6 +13,8 @@ import CourseEditor from '../pages/course-builder/CourseEditor';
 import CoursePreview from '../pages/course-builder/CoursePreview';
 import CoursePlayer from '../pages/learning/CoursePlayer';
 import Analytics from '../pages/admin/Analytics';
+import ShopManager from '../pages/admin/ShopManager';
+import ShopRequests from '../pages/admin/ShopRequests';
 import { Forum } from '../pages/forum/Forum';
 import { ForumThreadListPage } from '../pages/forum/ForumThreadList';
 import { ForumThreadDetailPage } from '../pages/forum/ForumThreadDetail';
@@ -32,7 +34,7 @@ const AppRoutes = () => {
                 <Route path="/courses/:id/preview" element={<ProtectedRoute><CoursePreview /></ProtectedRoute>} />
 
                 {/* Student Specific Routes */}
-                <Route path="/rewards" element={<ProtectedRoute roles={['EMPLOYEE', 'INTERN']}><RewardsExchange /></ProtectedRoute>} />
+                <Route path="/rewards" element={<ProtectedRoute roles={['EMPLOYEE', 'INTERN', 'STUDENT']}><RewardsExchange /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
 
                 {/* Forum Routes */}
@@ -48,6 +50,8 @@ const AppRoutes = () => {
                 {/* Admin Specific Routes */}
                 <Route path="/admin/users" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR', 'CEO']}><UsersManagement /></ProtectedRoute>} />
                 <Route path="/admin/analytics" element={<ProtectedRoute roles={['ADMIN', 'HR', 'MENTOR', 'CEO']}><Analytics /></ProtectedRoute>} />
+                <Route path="/admin/shop" element={<ProtectedRoute roles={['ADMIN', 'HR', 'CEO']}><ShopManager /></ProtectedRoute>} />
+                <Route path="/admin/shop-requests" element={<ProtectedRoute roles={['ADMIN', 'HR', 'CEO']}><ShopRequests /></ProtectedRoute>} />
 
                 <Route path="*" element={<NotFound />} />
             </Routes>

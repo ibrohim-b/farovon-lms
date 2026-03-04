@@ -1,9 +1,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { AuthContext } from './AuthContext';
-// Note: In a real app we would sync this with the backend. For this mock UI, we will keep it simple and local, 
-// and only fetch from backend if the endpoints existed. Currently, the Python mock backend doesn't have 
-// motivation endpoints, so we will manage it in local state for frontend demonstration purposes.
+import api from '../services/api';
 
 export interface Achievement {
     id: string;
@@ -28,23 +26,32 @@ export const MotivationProvider: React.FC<{ children: ReactNode }> = ({ children
     const [points, setPoints] = useState(0);
     const [achievements, setAchievements] = useState<Achievement[]>([]);
 
-    // Initialize with some mock data when user changes
+    // Fetch actual points from backend
     useEffect(() => {
-        if (authContext?.user?.role === 'EMPLOYEE' || authContext?.user?.role === 'INTERN') {
-            setPoints(150);
-            setAchievements([
-                {
-                    id: '1',
-                    title: 'First Login',
-                    description: 'Logged into the platform for the first time.',
-                    icon: '🚀',
-                    dateEarned: new Date().toISOString(),
+        const fetchPoints = async () => {
+            if (authContext?.user?.role === 'EMPLOYEE' || authContext?.user?.role === 'INTERN') {
+                try {
+                    const response = await api.get('/gamification/me');
+                    setPoints(response.data.balance || 0);
+                    setAchievements([
+                        {
+                            id: '1',
+                            title: 'First Login',
+                            description: 'Logged into the platform for the first time.',
+                            icon: '🚀',
+                            dateEarned: new Date().toISOString(),
+                        }
+                    ]);
+                } catch (error) {
+                    console.error('Failed to fetch points:', error);
+                    setPoints(0);
                 }
-            ]);
-        } else {
-            setPoints(0);
-            setAchievements([]);
-        }
+            } else {
+                setPoints(0);
+                setAchievements([]);
+            }
+        };
+        fetchPoints();
     }, [authContext?.user]);
 
     const awardPoints = (amount: number) => {

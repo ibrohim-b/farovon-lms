@@ -6,9 +6,11 @@ import MainLayout from '../../components/layout/MainLayout';
 import Card from '../../components/common/Card';
 import ProgressBar from '../../components/common/ProgressBar';
 import Badge from '../../components/common/Badge';
-import { FaStar, FaMedal, FaClock, FaExclamationTriangle } from 'react-icons/fa';
+import { FaMedal, FaClock, FaExclamationTriangle } from 'react-icons/fa';
 import api from '../../services/api';
 import Button from '../../components/common/Button';
+
+import GTokenBalance from '../../components/common/GTokenBalance';
 
 interface Enrollment {
     user_id: string;
@@ -39,7 +41,7 @@ interface AnalyticsData {
 const Dashboard: React.FC = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const { points, achievements } = useMotivation();
+    const { achievements } = useMotivation();
     const [courses, setCourses] = useState<Course[]>([]);
     const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
     const [loading, setLoading] = useState(true);
@@ -207,13 +209,16 @@ const Dashboard: React.FC = () => {
                     <div className="space-y-6" id="tour-sidebar-profile">
                         {/* Points Card */}
                         <Card className="p-6 text-center">
-                            <h3 className="text-gray-500 font-medium mb-1">Your Balance</h3>
-                            <div className="flex items-center justify-center space-x-2 text-4xl font-bold text-[var(--color-primary)]">
-                                <FaStar className="text-yellow-400" />
-                                <span>{points}</span>
+                            <h3 className="text-gray-500 font-medium mb-4">Your Balance</h3>
+                            <div className="flex justify-center mb-4">
+                                <GTokenBalance variant="large" />
                             </div>
-                            <p className="text-sm text-gray-500 mt-2">Earn 50 more points for a free coffee!</p>
-                            <Button variant="primary" fullWidth className="mt-4">Redeem Rewards</Button>
+                            <p className="text-xs text-gray-500 mt-2 bg-gray-50 py-2 rounded-lg">
+                                Complete lessons and pass exams to earn more points!
+                            </p>
+                            <Button variant="primary" fullWidth className="mt-6" onClick={() => navigate('/rewards')}>
+                                Visit Rewards Shop →
+                            </Button>
                         </Card>
 
                         {/* Achievements Preview */}
@@ -234,6 +239,8 @@ const Dashboard: React.FC = () => {
                                 ))}
                             </div>
                         </Card>
+
+
                     </div>
                 </div>
             </div>

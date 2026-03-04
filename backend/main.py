@@ -1,11 +1,21 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.database import engine, Base, seed_db
-from backend.routers import auth, courses, admin, analytics, forum, comments
+from backend.database import engine, Base, get_db, seed_db
+from backend.routers import auth, courses, admin, analytics, forum, comments, gamification
+from backend.routers.gamification import seed_shop_items
 
 # Create tables
 Base.metadata.create_all(bind=engine)
 seed_db()
+
+# Seed default shop items
+from backend.database import SessionLocal as _SL
+_seed_db = _SL()
+try:
+    seed_shop_items(_seed_db)
+finally:
+    _seed_db.close()
+
 
 app = FastAPI(title="Farovon LMS API")
 
@@ -24,6 +34,7 @@ app.include_router(admin.router)
 app.include_router(analytics.router)
 app.include_router(forum.router)
 app.include_router(comments.router)
+app.include_router(gamification.router)
 
 @app.get("/")
 async def root():

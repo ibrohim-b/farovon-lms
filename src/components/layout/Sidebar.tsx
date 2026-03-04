@@ -11,9 +11,12 @@ import {
     FaCog,
     FaComments
 } from 'react-icons/fa';
+import GTokenBalance from '../common/GTokenBalance';
+
 
 const Sidebar: React.FC = () => {
     const { user } = useAuth();
+    const isStudent = ['STUDENT', 'EMPLOYEE', 'INTERN'].includes(user?.role ?? '');
 
     const studentLinks = [
         { to: '/', icon: <FaHome />, label: 'Dashboard' },
@@ -38,6 +41,8 @@ const Sidebar: React.FC = () => {
         { to: '/forum', icon: <FaComments />, label: 'Forum' },
         { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
         { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
+        { to: '/admin/shop', icon: <FaStore />, label: 'Shop Manager' },
+        { to: '/admin/shop-requests', icon: <FaStore />, label: 'Reward Requests' },
         { to: '/admin/settings', icon: <FaCog />, label: 'Settings' },
     ];
 
@@ -95,6 +100,13 @@ const Sidebar: React.FC = () => {
                 </ul>
             </nav>
 
+            {/* Bottom G-Token balance for students */}
+            {isStudent && (
+                <div className="px-4 py-3 border-t border-gray-100 bg-gradient-to-r from-violet-50 to-indigo-50">
+                    <p className="text-[9px] text-gray-400 font-black uppercase tracking-[0.2em] mb-1">Points</p>
+                    <GTokenBalance className="text-gray-700" showLabel={false} />
+                </div>
+            )}
             {/* Bottom Info */}
             <div className="p-4 border-t border-gray-200 text-xs text-gray-500">
                 &copy; 2026 FAROVON Dev

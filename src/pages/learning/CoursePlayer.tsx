@@ -200,7 +200,25 @@ const CoursePlayer: React.FC = () => {
         setSubmitting(true);
         try {
             const res = await api.post(`/courses/${course.id}/lessons/${activeLesson.id}/complete`);
-            const { progress, completed_lessons } = res.data;
+            const { progress, completed_lessons, points_awarded, new_badges } = res.data;
+
+            if (points_awarded > 0) {
+                toast.success(`+${points_awarded} Points Earned! ⭐`, {
+                    position: "top-center",
+                    autoClose: 2000,
+                    className: 'bg-violet-600 text-white font-bold rounded-xl shadow-lg border-2 border-violet-400'
+                });
+            }
+
+            if (new_badges && new_badges.length > 0) {
+                new_badges.forEach(() => {
+                    toast.success(`NEW BADGE UNLOCKED! 🏆 +200 Pts`, {
+                        position: "top-center",
+                        autoClose: 5000,
+                        className: 'bg-gradient-to-r from-amber-500 to-yellow-600 text-white font-black rounded-2xl shadow-2xl border-2 border-amber-200 py-4 scale-110 mb-4'
+                    });
+                });
+            }
 
             setCourse(prev => {
                 if (!prev?.current_user_enrollment) return prev;
@@ -245,7 +263,23 @@ const CoursePlayer: React.FC = () => {
             // Record attempt in background
             api.post(`/courses/${course?.id}/lessons/${activeLesson.id}/quiz-attempt`, null, {
                 params: { score: pct, passed }
-            }).then(() => {
+            }).then((res) => {
+                if (res.data.points_awarded > 0) {
+                    toast.success(`+${res.data.points_awarded} Points for Passing! 🎯`, {
+                        position: "top-center",
+                        autoClose: 2500,
+                        className: 'bg-blue-600 text-white font-bold rounded-xl shadow-lg border-2 border-blue-400'
+                    });
+                }
+                if (res.data.new_badges && res.data.new_badges.length > 0) {
+                    res.data.new_badges.forEach(() => {
+                        toast.success(`NEW BADGE UNLOCKED! 🏆 +200 Pts`, {
+                            position: "top-center",
+                            autoClose: 5000,
+                            className: 'bg-gradient-to-r from-amber-500 to-yellow-600 text-white font-black rounded-2xl shadow-2xl border-2 border-amber-200 py-4 scale-110'
+                        });
+                    });
+                }
                 // Update local attempted_lessons
                 setCourse(prev => {
                     if (!prev?.current_user_enrollment) return prev;
@@ -269,6 +303,23 @@ const CoursePlayer: React.FC = () => {
             // QUIZ: auto-pass on submission
             api.post(`/courses/${course?.id}/lessons/${activeLesson.id}/quiz-attempt`, null, {
                 params: { score: pct, passed: true }
+            }).then((res) => {
+                if (res.data.points_awarded > 0) {
+                    toast.success(`+${res.data.points_awarded} Points for Quiz! 🎯`, {
+                        position: "top-center",
+                        autoClose: 2000,
+                        className: 'bg-amber-500 text-white font-bold rounded-xl shadow-lg border-2 border-amber-300'
+                    });
+                }
+                if (res.data.new_badges && res.data.new_badges.length > 0) {
+                    res.data.new_badges.forEach(() => {
+                        toast.success(`NEW BADGE UNLOCKED! 🏆 +200 Pts`, {
+                            position: "top-center",
+                            autoClose: 5000,
+                            className: 'bg-gradient-to-r from-amber-500 to-yellow-600 text-white font-black rounded-2xl shadow-2xl border-2 border-amber-200 py-4 scale-110'
+                        });
+                    });
+                }
             }).catch(() => { });
             handleMarkComplete(false);
         }
@@ -444,8 +495,8 @@ const CoursePlayer: React.FC = () => {
 
                                     {course.current_user_enrollment?.deadline && !courseComplete && (
                                         <div className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-2xl border text-sm font-bold ${course.current_user_enrollment.missed_deadline
-                                                ? 'bg-red-50 border-red-100 text-red-600'
-                                                : 'bg-amber-50 border-amber-100 text-amber-600'
+                                            ? 'bg-red-50 border-red-100 text-red-600'
+                                            : 'bg-amber-50 border-amber-100 text-amber-600'
                                             }`}>
                                             {course.current_user_enrollment.missed_deadline ? <FaExclamationTriangle /> : <FaClock />}
                                             <div className="text-left leading-tight">

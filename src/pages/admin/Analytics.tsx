@@ -93,28 +93,38 @@ interface QuizFailure {
     passed: boolean;
 }
 
+interface ShopAnalytic {
+    total_approved: number;
+    total_rejected: number;
+    total_pending: number;
+    total_points_spent: number;
+}
+
 const Analytics: React.FC = () => {
     const [overview, setOverview] = useState<OverviewStats | null>(null);
     const [coursesData, setCoursesData] = useState<CourseAnalytic[]>([]);
     const [usersData, setUsersData] = useState<UserAnalytic[]>([]);
     const [quizFailures, setQuizFailures] = useState<QuizFailure[]>([]);
+    const [shopData, setShopData] = useState<ShopAnalytic | null>(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'users' | 'failures'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'users' | 'failures' | 'shop'>('overview');
     const [searchTerm, setSearchTerm] = useState('');
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [ovRes, courseRes, userRes, failureRes] = await Promise.all([
+                const [ovRes, courseRes, userRes, failureRes, shopRes] = await Promise.all([
                     api.get('/analytics/overview'),
                     api.get('/analytics/courses'),
                     api.get('/analytics/users'),
                     api.get('/analytics/quiz-failures'),
+                    api.get('/gamification/admin/shop-analytics'),
                 ]);
                 setOverview(ovRes.data);
                 setCoursesData(courseRes.data);
                 setUsersData(userRes.data);
                 setQuizFailures(failureRes.data);
+                setShopData(shopRes.data);
             } catch (error) {
                 console.error("Failed to fetch analytics", error);
             } finally {
@@ -518,6 +528,44 @@ const Analytics: React.FC = () => {
 
     const failureCount = quizFailures.filter(f => !f.passed).length;
 
+    const renderShopAnalytics = () => {
+        if (!shopData) return null;
+        return (
+            <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-indigo-100 text-indigo-600 rounded-lg"><FaChartLine size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Points Spent</p>
+                            <p className="text-2xl font-bold font-mono">⚡ {shopData.total_points_spent.toLocaleString()}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-amber-100 text-amber-600 rounded-lg"><FaClock size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Pending Requests</p>
+                            <p className="text-2xl font-bold text-amber-600">{shopData.total_pending}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-green-100 text-green-600 rounded-lg"><FaCheckCircle size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Approved Requests</p>
+                            <p className="text-2xl font-bold text-green-600">{shopData.total_approved}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-red-100 text-red-600 rounded-lg"><FaTimesCircle size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Rejected Requests</p>
+                            <p className="text-2xl font-bold text-red-600">{shopData.total_rejected}</p>
+                        </div>
+                    </Card>
+                </div>
+            </div>
+        );
+    };
+
     return (
         <MainLayout>
             <div className="flex flex-col h-full space-y-6">
@@ -527,12 +575,13 @@ const Analytics: React.FC = () => {
                 </div>
 
                 {/* Tabs */}
-                <div className="flex space-x-1 p-1 bg-gray-100 rounded-xl w-fit">
+                <div className="flex space-x-1 p-1 bg-gray-100 rounded-xl w-fit flex-wrap">
                     {([
                         { key: 'overview', label: 'Overview' },
                         { key: 'courses', label: 'Courses' },
                         { key: 'users', label: 'Students' },
                         { key: 'failures', label: `Test Failures${failureCount > 0 ? ` (${failureCount})` : ''}` },
+                        { key: 'shop', label: 'Shop Performance' },
                     ] as const).map(tab => (
                         <button
                             key={tab.key}
@@ -554,6 +603,7 @@ const Analytics: React.FC = () => {
                     {activeTab === 'courses' && renderCoursesTable()}
                     {activeTab === 'users' && renderUsersTable()}
                     {activeTab === 'failures' && renderFailuresTable()}
+                    {activeTab === 'shop' && renderShopAnalytics()}
                 </div>
             </div>
         </MainLayout>

@@ -183,3 +183,67 @@ class LessonComment(Base):
     user = relationship("User")
     parent = relationship("LessonComment", remote_side=[id], back_populates="replies")
     replies = relationship("LessonComment", back_populates="parent", cascade="all, delete-orphan")
+
+# ── Gamification ────────────────────────────────────────────────────────────────
+
+class UserTokenLedger(Base):
+    """Append-only ledger of Points events. Balance = SUM(delta) for a user."""
+    __tablename__ = "user_token_ledger"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String, ForeignKey("users.id"), index=True)
+    delta = Column(Integer, nullable=False)          # positive = earn, negative = spend
+    reason = Column(String, nullable=False)          # e.g. "lesson_complete", "shop_purchase"
+    metadata_json = Column(JSON, nullable=True)      # extra context (lesson_id, item_id, etc.)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    user = relationship("User")
+
+class UserBadge(Base):
+    """Records badge unlocks per user. badge_id matches BADGE_DEFINITIONS keys."""
+    __tablename__ = "user_badges"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String, ForeignKey("users.id"), index=True)
+    badge_id = Column(String, nullable=False)        # e.g. "steady_learner"
+    unlocked_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    user = relationship("User")
+
+
+
+class ShopPurchase(Base):
+    """Records each Rewards Shop redemption."""
+    __tablename__ = "shop_purchases"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String, ForeignKey("users.id"), index=True)
+    item_id = Column(String, nullable=False)         # matches SHOP_CATALOG item ids
+    cost = Column(Integer, nullable=False)
+    status = Column(String, default="PENDING")       # PENDING, APPROVED, REJECTED
+    reviewed_by = Column(String, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    review_note = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    user = relationship("User", foreign_keys=[user_id])
+    reviewer = relationship("User", foreign_keys=[reviewed_by])
+
+class ShopItem(Base):
+    """A reward shop item managed by HR/CEO. Students purchase with points."""
+    __tablename__ = "shop_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    tagline = Column(String, nullable=False)
+    cost = Column(Integer, nullable=False)               # In points
+    item_type = Column(String, default="consumable")     # consumable | permanent | monthly
+    emoji = Column(String, default="🎁")
+    color = Column(String, default="from-gray-500 to-gray-700")
+    monthly_limit = Column(Integer, nullable=True)       # None = unlimited
+    is_active = Column(Boolean, default=True)
+    requires_approval = Column(Boolean, default=True)
+    created_by = Column(String, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    creator = relationship("User")
