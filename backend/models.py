@@ -148,12 +148,14 @@ class ForumThread(Base):
     status = Column(Enum(ThreadStatusEnum), default=ThreadStatusEnum.OPEN)
     is_pinned = Column(Boolean, default=False)
     view_count = Column(Integer, default=0)
+    faq_entry_id = Column(Integer, ForeignKey("faq_entries.id"), nullable=True)  # Set when this thread becomes an FAQ master
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
     forum = relationship("Forum", back_populates="threads")
     author = relationship("User")
     replies = relationship("ForumReply", back_populates="thread", cascade="all, delete-orphan")
+    faq_entry = relationship("FaqEntry", foreign_keys=[faq_entry_id], backref="threads")
 
 class ForumReply(Base):
     __tablename__ = "forum_replies"
@@ -162,6 +164,7 @@ class ForumReply(Base):
     thread_id = Column(Integer, ForeignKey("forum_threads.id"))
     author_id = Column(String, ForeignKey("users.id"))
     content = Column(Text, nullable=False)
+    like_count = Column(Integer, default=0)  # Denormalized for fast sorting
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
@@ -241,9 +244,112 @@ class ShopItem(Base):
     emoji = Column(String, default="🎁")
     color = Column(String, default="from-gray-500 to-gray-700")
     monthly_limit = Column(Integer, nullable=True)       # None = unlimited
+    stock = Column(Integer, nullable=True)               # None = unlimited; decremented on approve
     is_active = Column(Boolean, default=True)
     requires_approval = Column(Boolean, default=True)
     created_by = Column(String, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     creator = relationship("User")
+
+
+# ── FAQ Engine ────────────────────────────────────────────────────────────────
+
+class FaqEntry(Base):
+    """Canonical FAQ record. master_thread_id points to the oldest 'parent' ForumThread."""
+    __tablename__ = "faq_entries"
+
+    id = Column(Integer, primary_key=True, index=True)
+    master_thread_id = Column(Integer, ForeignKey("forum_threads.id"), unique=True, nullable=False)
+    title = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    search_vector = Column(Text, nullable=True)
+    view_count = Column(Integer, default=0)
+    is_published = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    master_thread = relationship("ForumThread", foreign_keys=[master_thread_id])
+    answers = relationship("FaqAnswer", back_populates="faq_entry", cascade="all, delete-orphan")
+
+
+class FaqAnswer(Base):
+    """Ranked, deduplicated answer harvested from a ForumReply."""
+    __tablename__ = "faq_answers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    faq_id = Column(Integer, ForeignKey("faq_entries.id"), nullable=False)
+    source_reply_id = Column(Integer, ForeignKey("forum_replies.id"), nullable=True)
+    author_id = Column(String, ForeignKey("users.id"), nullable=False)
+    content = Column(Text, nullable=False)
+    like_count = Column(Integer, default=0)
+    is_accepted = Column(Boolean, default=False)
+    mentor_xp_paid = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    faq_entry = relationship("FaqEntry", back_populates="answers")
+    source_reply = relationship("ForumReply")
+    author = relationship("User")
+    likes = relationship("FaqAnswerLike", back_populates="answer", cascade="all, delete-orphan")
+
+
+class FaqAnswerLike(Base):
+    """1 like per user per FAQ answer — prevents ballot-stuffing."""
+    __tablename__ = "faq_answer_likes"
+
+    answer_id = Column(Integer, ForeignKey("faq_answers.id"), primary_key=True)
+    user_id = Column(String, ForeignKey("users.id"), primary_key=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    answer = relationship("FaqAnswer", back_populates="likes")
+    user = relationship("User")
+
+
+class FaqMergedThread(Base):
+    """Audit trail — every duplicate thread folded into a master."""
+    __tablename__ = "faq_merged_threads"
+
+    id = Column(Integer, primary_key=True, index=True)
+    master_thread_id = Column(Integer, ForeignKey("forum_threads.id"), nullable=False)
+    duplicate_thread_id = Column(Integer, ForeignKey("forum_threads.id"), nullable=False)
+    similarity_score = Column(Integer, nullable=False)
+    merged_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    master_thread = relationship("ForumThread", foreign_keys=[master_thread_id])
+    duplicate_thread = relationship("ForumThread", foreign_keys=[duplicate_thread_id])
+
+
+class FaqSimilarityCache(Base):
+    """Stores per-thread TF-IDF embedding vector as a JSON blob."""
+    __tablename__ = "faq_similarity_cache"
+
+    thread_id = Column(Integer, ForeignKey("forum_threads.id"), primary_key=True)
+    embedding_json = Column(Text, nullable=False)
+    computed_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    thread = relationship("ForumThread")
+
+
+class FaqSuggestion(Base):
+    """User-submitted FAQ suggestion awaiting HR/CEO/Mentor review."""
+    __tablename__ = "faq_suggestions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    suggested_by = Column(String, ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    # PENDING | APPROVED | REJECTED
+    status = Column(String, default="PENDING", nullable=False)
+    reviewed_by = Column(String, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    review_note = Column(Text, nullable=True)
+    # Guards against double-paying the XP reward
+    xp_paid = Column(Boolean, default=False, nullable=False)
+    # Linked FAQ entry created on approval (optional)
+    faq_entry_id = Column(Integer, ForeignKey("faq_entries.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    author = relationship("User", foreign_keys=[suggested_by])
+    reviewer = relationship("User", foreign_keys=[reviewed_by])
+    faq_entry = relationship("FaqEntry")

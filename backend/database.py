@@ -18,6 +18,76 @@ def get_db():
     finally:
         db.close()
 
+def migrate_db():
+    """Apply lightweight SQLite column migrations that can't be done by create_all."""
+    import sqlite3
+    db_path = SQLALCHEMY_DATABASE_URL.replace("sqlite:///", "")
+    con = sqlite3.connect(db_path)
+    cur = con.cursor()
+
+    # ── shop_items ────────────────────────────────────────────────────────────
+    cur.execute("PRAGMA table_info(shop_items)")
+    columns = [row[1] for row in cur.fetchall()]
+    if "stock" not in columns:
+        cur.execute("ALTER TABLE shop_items ADD COLUMN stock INTEGER")
+        con.commit()
+        print("Migration: added 'stock' column to shop_items.")
+
+    # ── forum_replies ─────────────────────────────────────────────────────────
+    cur.execute("PRAGMA table_info(forum_replies)")
+    reply_cols = [row[1] for row in cur.fetchall()]
+    if "like_count" not in reply_cols:
+        cur.execute("ALTER TABLE forum_replies ADD COLUMN like_count INTEGER DEFAULT 0")
+        con.commit()
+        print("Migration: added 'like_count' column to forum_replies.")
+
+    # ── forum_threads ─────────────────────────────────────────────────────────
+    cur.execute("PRAGMA table_info(forum_threads)")
+    thread_cols = [row[1] for row in cur.fetchall()]
+    if "faq_entry_id" not in thread_cols:
+        cur.execute("ALTER TABLE forum_threads ADD COLUMN faq_entry_id INTEGER REFERENCES faq_entries(id)")
+        con.commit()
+        print("Migration: added 'faq_entry_id' column to forum_threads.")
+
+    # ── FTS5 virtual table ────────────────────────────────────────────────────
+    cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='faq_fts'")
+    if not cur.fetchone():
+        cur.execute("""
+            CREATE VIRTUAL TABLE faq_fts USING fts5(
+                entry_id UNINDEXED,
+                title,
+                body,
+                answers_text,
+                content='',
+                tokenize='unicode61 remove_diacritics 2'
+            )
+        """)
+        con.commit()
+        print("Migration: created 'faq_fts' FTS5 virtual table.")
+
+    # ── faq_suggestions (created by SQLAlchemy create_all, but ensure it exists) ─
+    cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='faq_suggestions'")
+    if not cur.fetchone():
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS faq_suggestions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                suggested_by TEXT NOT NULL REFERENCES users(id),
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                reviewed_by TEXT REFERENCES users(id),
+                reviewed_at DATETIME,
+                review_note TEXT,
+                xp_paid INTEGER NOT NULL DEFAULT 0,
+                faq_entry_id INTEGER REFERENCES faq_entries(id),
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        con.commit()
+        print("Migration: created 'faq_suggestions' table.")
+
+    con.close()
+
 def seed_db():
     from backend.models import User, RoleEnum, Course, StatusEnum, Module, Lesson, LessonTypeEnum
     from backend.deps import get_password_hash

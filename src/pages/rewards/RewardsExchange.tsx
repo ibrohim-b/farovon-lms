@@ -13,6 +13,9 @@ interface ShopItem {
     type: string;
     emoji: string;
     color: string;
+    stock: number | null;
+    available_stock: number | null;
+    out_of_stock: boolean;
     can_afford: boolean;
     already_owned: boolean;
     monthly_limit_reached: boolean;
@@ -59,6 +62,7 @@ const RewardsExchange: React.FC = () => {
         if (!item.can_afford) { toast.error('Insufficient points.'); return; }
         if (item.already_owned) { toast.info('You already own this item.'); return; }
         if (item.monthly_limit_reached) { toast.info('Monthly limit reached for this item.'); return; }
+        if (item.out_of_stock) { toast.error('This item is out of stock.'); return; }
 
         setPurchasing(item.id);
         try {
@@ -128,7 +132,7 @@ const RewardsExchange: React.FC = () => {
             {/* Shop items */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {(data?.items ?? []).map(item => {
-                    const unavailable = !item.can_afford || item.already_owned || item.monthly_limit_reached;
+                    const unavailable = !item.can_afford || item.already_owned || item.monthly_limit_reached || item.out_of_stock;
                     return (
                         <div
                             key={item.id}
@@ -155,6 +159,19 @@ const RewardsExchange: React.FC = () => {
                                     <span className="absolute top-3 left-3 bg-black/30 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
                                         Monthly
                                     </span>
+                                )}
+                                {/* Stock badge — only shown when stock is finite */}
+                                {item.stock !== null && (
+                                    item.out_of_stock ? (
+                                        <span className="absolute bottom-3 right-3 bg-red-600/90 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-lg">
+                                            Out of Stock
+                                        </span>
+                                    ) : (
+                                        <span className={`absolute bottom-3 right-3 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-lg ${item.available_stock! <= 2 ? 'bg-amber-500/90' : 'bg-green-600/90'
+                                            }`}>
+                                            {item.available_stock} left
+                                        </span>
+                                    )
                                 )}
                             </div>
 
@@ -189,8 +206,9 @@ const RewardsExchange: React.FC = () => {
                                     {purchasing === item.id ? 'Processing...' :
                                         item.already_owned ? '✓ Already Owned' :
                                             item.monthly_limit_reached ? 'Limit Reached' :
-                                                !item.can_afford ? 'Insufficient Points' :
-                                                    'Redeem →'}
+                                                item.out_of_stock ? 'Out of Stock' :
+                                                    !item.can_afford ? 'Insufficient Points' :
+                                                        'Redeem →'}
                                 </Button>
                             </div>
                         </div>
@@ -260,8 +278,8 @@ const RewardsExchange: React.FC = () => {
                                     </td>
                                     <td className="px-6 py-4">
                                         <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${req.status === 'PENDING' ? 'bg-amber-100 text-amber-700' :
-                                                req.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
-                                                    'bg-red-100 text-red-700'
+                                            req.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
+                                                'bg-red-100 text-red-700'
                                             }`}>
                                             {req.status}
                                         </span>

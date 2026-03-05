@@ -9,6 +9,10 @@ from backend.schemas.forum import (
     ForumReplyCreate, ForumReplyUpdate, ForumReplyOut
 )
 from backend.deps import get_current_user
+from backend.services import faq_service
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/forums", tags=["forums"])
 
@@ -212,6 +216,13 @@ async def create_thread(
     db.add(thread)
     db.commit()
     db.refresh(thread)
+
+    # FAQ Engine hook — runs after commit, errors are logged not surfaced
+    try:
+        faq_service.process_new_thread(db, thread)
+    except Exception as exc:
+        logger.error("FAQ hook failed for thread %s: %s", thread.id, exc)
+
     return ForumThreadDetailOut(
         id=thread.id,
         forum_id=thread.forum_id,
@@ -350,6 +361,13 @@ async def post_reply(
     db.add(reply)
     db.commit()
     db.refresh(reply)
+
+    # FAQ Engine hook — runs after commit, errors are logged not surfaced
+    try:
+        faq_service.process_new_reply(db, reply)
+    except Exception as exc:
+        logger.error("FAQ hook failed for reply %s: %s", reply.id, exc)
+
     return reply
 
 @router.put("/{forum_id}/threads/{thread_id}/replies/{reply_id}", response_model=ForumReplyOut)

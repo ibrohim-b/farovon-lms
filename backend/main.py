@@ -1,11 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.database import engine, Base, get_db, seed_db
-from backend.routers import auth, courses, admin, analytics, forum, comments, gamification
+from backend.database import engine, Base, get_db, seed_db, migrate_db
+from backend.routers import auth, courses, admin, analytics, forum, comments, gamification, faq
 from backend.routers.gamification import seed_shop_items
 
-# Create tables
+# Create tables & apply lightweight column migrations
 Base.metadata.create_all(bind=engine)
+migrate_db()
 seed_db()
 
 # Seed default shop items
@@ -35,6 +36,7 @@ app.include_router(analytics.router)
 app.include_router(forum.router)
 app.include_router(comments.router)
 app.include_router(gamification.router)
+app.include_router(faq.router)
 
 @app.get("/")
 async def root():

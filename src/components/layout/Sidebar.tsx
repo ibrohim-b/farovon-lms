@@ -9,7 +9,8 @@ import {
     FaUsers,
     FaChartBar,
     FaCog,
-    FaComments
+    FaComments,
+    FaLightbulb
 } from 'react-icons/fa';
 import GTokenBalance from '../common/GTokenBalance';
 
@@ -22,6 +23,7 @@ const Sidebar: React.FC = () => {
         { to: '/', icon: <FaHome />, label: 'Dashboard' },
         { to: '/courses', icon: <FaBook />, label: 'Courses' },
         { to: '/forum', icon: <FaComments />, label: 'Forum' },
+        { to: '/faq', icon: <FaLightbulb />, label: 'FAQ' },
         { to: '/profile', icon: <FaTrophy />, label: 'Achievements' },
         { to: '/rewards', icon: <FaStore />, label: 'Rewards' },
     ];
@@ -30,7 +32,9 @@ const Sidebar: React.FC = () => {
         { to: '/', icon: <FaHome />, label: 'Dashboard' },
         { to: '/courses', icon: <FaBook />, label: 'Manage Courses' },
         { to: '/forum', icon: <FaComments />, label: 'Forum' },
+        { to: '/faq', icon: <FaLightbulb />, label: 'FAQ' },
         { to: '/students', icon: <FaUsers />, label: 'Students' },
+        { to: '/manage/faq', icon: <FaLightbulb />, label: 'Manage FAQs' },
         { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
         { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
     ];
@@ -39,8 +43,10 @@ const Sidebar: React.FC = () => {
         { to: '/', icon: <FaHome />, label: 'Dashboard' },
         { to: '/courses', icon: <FaBook />, label: 'All Courses' },
         { to: '/forum', icon: <FaComments />, label: 'Forum' },
+        { to: '/faq', icon: <FaLightbulb />, label: 'FAQ' },
         { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
         { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
+        { to: '/manage/faq', icon: <FaLightbulb />, label: 'Manage FAQs' },
         { to: '/admin/shop', icon: <FaStore />, label: 'Shop Manager' },
         { to: '/admin/shop-requests', icon: <FaStore />, label: 'Reward Requests' },
         { to: '/admin/settings', icon: <FaCog />, label: 'Settings' },

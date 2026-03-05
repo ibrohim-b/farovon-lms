@@ -149,6 +149,7 @@ class ShopItemCreate(BaseModel):
     emoji: str = "🎁"
     color: str = "from-gray-500 to-gray-700"
     monthly_limit: Optional[int] = None
+    stock: Optional[int] = None  # None = unlimited
     is_active: bool = True
     requires_approval: bool = True
 
@@ -160,6 +161,7 @@ class ShopItemUpdate(BaseModel):
     emoji: Optional[str] = None
     color: Optional[str] = None
     monthly_limit: Optional[int] = None
+    stock: Optional[int] = None
     is_active: Optional[bool] = None
     requires_approval: Optional[bool] = None
 
@@ -255,6 +257,18 @@ def get_shop(current_user: User = Depends(get_current_user), db: Session = Depen
                 ShopPurchase.item_id == str(item.id),
             ).first() is not None
 
+        # Stock availability: stock − count of all PENDING purchases for this item
+        pending_count = 0
+        available_stock = None
+        out_of_stock = False
+        if item.stock is not None:
+            pending_count = db.query(ShopPurchase).filter(
+                ShopPurchase.item_id == str(item.id),
+                ShopPurchase.status == "PENDING",
+            ).count()
+            available_stock = max(0, item.stock - pending_count)
+            out_of_stock = available_stock == 0
+
         result.append({
             "id": item.id,
             "name": item.name,
@@ -265,6 +279,9 @@ def get_shop(current_user: User = Depends(get_current_user), db: Session = Depen
             "color": item.color,
             "monthly_limit": item.monthly_limit,
             "requires_approval": item.requires_approval,
+            "stock": item.stock,
+            "available_stock": available_stock,
+            "out_of_stock": out_of_stock,
             "can_afford": balance >= item.cost,
             "already_owned": already_owned,
             "monthly_purchases_this_month": monthly_count,
@@ -304,8 +321,21 @@ def purchase_item(item_id: int, current_user: User = Depends(get_current_user), 
         if count >= item.monthly_limit:
             raise HTTPException(status_code=400, detail="Monthly limit reached.")
 
+    # Stock check: count all PENDING purchases to compute available stock
+    if item.stock is not None:
+        pending_count = db.query(ShopPurchase).filter(
+            ShopPurchase.item_id == str(item_id),
+            ShopPurchase.status == "PENDING",
+        ).count()
+        available_stock = item.stock - pending_count
+        if available_stock <= 0:
+            raise HTTPException(status_code=400, detail="This item is out of stock.")
+
     award_tokens(current_user.id, -item.cost, f"shop_purchase:{item.name}", db, {"item_id": item_id})
     status = "PENDING" if item.requires_approval else "APPROVED"
+    # For items without approval requirement, decrement stock immediately on purchase
+    if status == "APPROVED" and item.stock is not None:
+        item.stock = max(0, item.stock - 1)
     purchase = ShopPurchase(user_id=current_user.id, item_id=str(item_id), cost=item.cost, status=status)
     db.add(purchase)
     db.commit()
@@ -349,8 +379,17 @@ def admin_get_shop(
 ):
     """All shop items (including inactive) for HR/CEO management."""
     items = db.query(ShopItem).order_by(ShopItem.cost).all()
-    return [
-        {
+    result = []
+    for item in items:
+        pending_count = 0
+        available_stock = None
+        if item.stock is not None:
+            pending_count = db.query(ShopPurchase).filter(
+                ShopPurchase.item_id == str(item.id),
+                ShopPurchase.status == "PENDING",
+            ).count()
+            available_stock = max(0, item.stock - pending_count)
+        result.append({
             "id": item.id,
             "name": item.name,
             "tagline": item.tagline,
@@ -359,12 +398,13 @@ def admin_get_shop(
             "emoji": item.emoji,
             "color": item.color,
             "monthly_limit": item.monthly_limit,
+            "stock": item.stock,
+            "available_stock": available_stock,
             "is_active": item.is_active,
             "requires_approval": item.requires_approval,
             "created_at": item.created_at,
-        }
-        for item in items
-    ]
+        })
+    return result
 
 
 @router.post("/admin/shop")
@@ -468,7 +508,13 @@ def admin_approve_request(
     purchase.reviewed_by = current_user.id
     purchase.reviewed_at = datetime.datetime.utcnow()
     purchase.review_note = action.review_note
-    
+
+    # Permanently decrement stock now that the item is confirmed fulfilled
+    if purchase.item_id.isdigit():
+        item = db.query(ShopItem).filter(ShopItem.id == int(purchase.item_id)).first()
+        if item and item.stock is not None:
+            item.stock = max(0, item.stock - 1)
+
     db.commit()
     return {"success": True}
 

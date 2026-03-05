@@ -1,0 +1,452 @@
+/* FAQ page styles — mirrors the Forum page design.
+   Shared tokens live in ForumThreadList.css which is imported by FaqPage.tsx */
+
+.faq-page {
+    padding-bottom: 40px;
+}
+
+.faq-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.faq-view-toggle {
+    display: flex;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--f-border);
+}
+
+.faq-view-toggle .toggle-btn {
+    padding: 6px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    background: transparent;
+    color: var(--f-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.faq-view-toggle .toggle-btn.active {
+    background: white;
+    color: var(--f-accent);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* FAQ entry list */
+.faq-entry-list {
+    background: var(--f-surface);
+    border: 1px solid var(--f-border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.faq-entry-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 20px;
+    cursor: pointer;
+    transition: background .15s;
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+}
+
+.faq-entry-row:hover {
+    background: #f9fafb;
+}
+
+.faq-entry-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--f-accent), #818cf8);
+    color: white;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.faq-entry-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.faq-entry-title {
+    margin: 0 0 3px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--f-text);
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.faq-entry-row:hover .faq-entry-title {
+    color: var(--f-accent);
+}
+
+.faq-entry-preview {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: var(--f-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.faq-entry-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--f-muted);
+}
+
+.faq-entry-meta span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.faq-entry-arrow {
+    color: #d1d5db;
+    flex-shrink: 0;
+    align-self: center;
+}
+
+.faq-entry-row:hover .faq-entry-arrow {
+    color: var(--f-accent);
+}
+
+/* ── Reviewer Workspace (Main Content Area) ───────────────────── */
+
+.faq-reviewer-workspace {
+    margin-bottom: 32px;
+    animation: fadeIn .4s ease-out;
+}
+
+.workspace-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.workspace-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--f-text);
+}
+
+.workspace-title h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.workspace-title .count-badge {
+    background: var(--f-accent);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 20px;
+    min-width: 20px;
+    text-align: center;
+}
+
+/* Suggestions Grid */
+.suggestions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 20px;
+}
+
+.faq-suggestion-card {
+    background: var(--f-surface);
+    border: 1px solid var(--f-border);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: transform .2s, box-shadow .2s;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.faq-suggestion-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.04);
+    border-color: var(--f-accent-soft);
+}
+
+.suggestion-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.suggestion-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--f-text);
+    line-height: 1.4;
+}
+
+.suggestion-body {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--f-muted);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.suggestion-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px dashed var(--f-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.suggestion-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--f-muted);
+}
+
+.suggestion-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.suggestion-actions .btn-ghost {
+    padding: 6px 10px !important;
+    font-size: 12px;
+    border: 1px solid var(--f-border);
+}
+
+.approve-btn:hover {
+    color: #059669 !important;
+    background: #d1fae5 !important;
+    border-color: #a7f3d0 !important;
+}
+
+.reject-btn:hover {
+    color: var(--f-danger) !important;
+    background: #fee2e2 !important;
+    border-color: #fecaca !important;
+}
+
+/* Reject Flow */
+.reject-flow {
+    width: 100%;
+    margin-top: 4px;
+}
+
+.reject-flow .forum-input {
+    width: 100%;
+    font-size: 12px;
+    padding: 8px;
+    margin-bottom: 8px;
+}
+
+.reject-flow .action-btns {
+    display: flex;
+    gap: 6px;
+}
+
+.reject-flow .btn-ghost {
+    flex: 1;
+}
+
+.reject-confirm {
+    flex: 1;
+    background: var(--f-danger) !important;
+    font-size: 12px;
+    padding: 6px !important;
+}
+
+/* Reviewer Note */
+.reviewer-note {
+    background: #fdf2f2;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #991b1b;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Empty State */
+.empty-suggestions {
+    grid-column: 1 / -1;
+    padding: 40px;
+    background: #f9fafb;
+    border: 2px dashed #e5e7eb;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--f-muted);
+}
+
+.empty-suggestions p {
+    margin-top: 10px;
+    font-size: 14px;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ── Suggest modal success state ────────────────────────────────── */
+.faq-suggest-success {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 24px 0;
+    text-align: center;
+}
+
+.faq-suggest-success p {
+    font-size: 15px;
+    font-weight: 600;
+    color: #059669;
+    margin: 0;
+}
+
+/* ── FAQ Accordion ─────────────────────────────────────────────── */
+
+.faq-accordion-item {
+    transition: background 0.2s;
+}
+
+.faq-accordion-item.expanded {
+    background: #f8fafc;
+}
+
+.faq-accordion-item.expanded .faq-entry-row {
+    background: #f8fafc;
+}
+
+.faq-accordion-item.expanded .faq-entry-title {
+    color: var(--f-accent);
+}
+
+.faq-accordion-content {
+    padding: 0 20px 20px 76px;
+    /* align with the text block: 14px gap + 42px icon + 20px padding left */
+    animation: fadeIn 0.3s ease-out;
+}
+
+.faq-question-detail {
+    font-size: 14px;
+    color: var(--f-text);
+    margin-bottom: 20px;
+    line-height: 1.6;
+}
+
+.faq-answers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 16px;
+    border-top: 1px dashed var(--f-border);
+    padding-top: 16px;
+}
+
+.faq-answer-card {
+    background: white;
+    border: 1px solid var(--f-border);
+    border-radius: 8px;
+    padding: 16px;
+    position: relative;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.faq-answer-card.accepted-answer {
+    border-color: #34d399;
+    /* emerald-400 */
+    background: #f0fdf4;
+    /* emerald-50 */
+}
+
+.accepted-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #10b981;
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+}
+
+.faq-answer-content {
+    font-size: 14px;
+    color: var(--f-text);
+    line-height: 1.6;
+    margin: 0 0 12px;
+}
+
+.faq-answer-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--f-muted);
+}
+
+.faq-likes {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    font-weight: 600;
+    color: var(--f-text);
+}
+
+.faq-no-answers {
+    padding: 16px 0;
+    font-size: 13px;
+    color: var(--f-muted);
+    font-style: italic;
+    border-top: 1px dashed var(--f-border);
+}

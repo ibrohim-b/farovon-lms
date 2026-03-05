@@ -18,7 +18,8 @@ import ShopRequests from '../pages/admin/ShopRequests';
 import { Forum } from '../pages/forum/Forum';
 import { ForumThreadListPage } from '../pages/forum/ForumThreadList';
 import { ForumThreadDetailPage } from '../pages/forum/ForumThreadDetail';
-
+import FaqPage from '../pages/faq/FaqPage';
+import FaqManagement from '../pages/admin/FaqManagement';
 const NotFound = () => <div className="p-8 text-center text-2xl">404 - Page Not Found</div>;
 
 const AppRoutes = () => {
@@ -41,6 +42,10 @@ const AppRoutes = () => {
                 <Route path="/forum" element={<ProtectedRoute><Forum /></ProtectedRoute>} />
                 <Route path="/forum/:forumId" element={<ProtectedRoute><ForumThreadListPage /></ProtectedRoute>} />
                 <Route path="/forum/:forumId/threads/:threadId" element={<ProtectedRoute><ForumThreadDetailPage /></ProtectedRoute>} />
+
+                {/* FAQ Routes */}
+                <Route path="/faq" element={<ProtectedRoute><FaqPage /></ProtectedRoute>} />
+                <Route path="/manage/faq" element={<ProtectedRoute roles={['ADMIN', 'HR', 'CEO', 'MENTOR']}><FaqManagement /></ProtectedRoute>} />
 
                 {/* Teacher/Mentor Routes */}
                 <Route path="/students" element={<ProtectedRoute roles={['MENTOR', 'ADMIN', 'HR']}><TeacherStudents /></ProtectedRoute>} />

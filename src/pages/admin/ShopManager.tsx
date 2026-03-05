@@ -15,6 +15,8 @@ interface ShopItem {
     emoji: string;
     color: string;
     monthly_limit: number | null;
+    stock: number | null;
+    available_stock: number | null;
     is_active: boolean;
     requires_approval: boolean;
     created_at: string;
@@ -43,6 +45,7 @@ const emptyForm = {
     emoji: '🎁',
     color: 'from-gray-500 to-gray-700',
     monthly_limit: null as number | null,
+    stock: null as number | null,
     is_active: true,
     requires_approval: true,
 };
@@ -79,6 +82,7 @@ const ShopManager: React.FC = () => {
             emoji: item.emoji,
             color: item.color,
             monthly_limit: item.monthly_limit,
+            stock: item.stock,
             is_active: item.is_active,
             requires_approval: item.requires_approval,
         });
@@ -225,6 +229,22 @@ const ShopManager: React.FC = () => {
                                 />
                             </div>
                         )}
+                        <div>
+                            <label className="block text-xs font-semibold text-gray-600 mb-1">
+                                Stock <span className="font-normal text-gray-400">(leave blank = unlimited)</span>
+                            </label>
+                            <input
+                                type="number"
+                                min={0}
+                                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                                placeholder="e.g. 5"
+                                value={form.stock ?? ''}
+                                onChange={e => {
+                                    const val = e.target.value;
+                                    setForm(f => ({ ...f, stock: val === '' ? null : parseInt(val) || 0 }));
+                                }}
+                            />
+                        </div>
                         <div className="flex items-center gap-2 mt-2">
                             <input
                                 type="checkbox"
@@ -255,6 +275,7 @@ const ShopManager: React.FC = () => {
                             <th className="text-left px-5 py-3 font-semibold text-gray-600">Item</th>
                             <th className="text-left px-5 py-3 font-semibold text-gray-600">Type</th>
                             <th className="text-right px-5 py-3 font-semibold text-gray-600">Cost</th>
+                            <th className="text-center px-5 py-3 font-semibold text-gray-600">Stock</th>
                             <th className="text-center px-5 py-3 font-semibold text-gray-600">Status</th>
                             <th className="text-right px-5 py-3 font-semibold text-gray-600">Actions</th>
                         </tr>
@@ -288,6 +309,24 @@ const ShopManager: React.FC = () => {
                                 </td>
                                 <td className="px-5 py-4 text-right font-bold font-mono text-gray-900">
                                     ⚡ {item.cost.toLocaleString()}
+                                </td>
+                                <td className="px-5 py-4 text-center">
+                                    {item.stock == null ? (
+                                        <span className="text-lg text-gray-400" title="Unlimited">∞</span>
+                                    ) : (
+                                        <div className="flex flex-col items-center">
+                                            <span className={`text-sm font-bold ${item.available_stock === 0 ? 'text-red-500' :
+                                                    item.available_stock! <= 2 ? 'text-amber-500' :
+                                                        'text-green-600'
+                                                }`}>
+                                                {item.available_stock}
+                                            </span>
+                                            <span className="text-[10px] text-gray-400">/ {item.stock} total</span>
+                                            {item.available_stock === 0 && (
+                                                <span className="text-[10px] font-bold text-red-400 bg-red-50 px-1.5 rounded mt-0.5">Out of Stock</span>
+                                            )}
+                                        </div>
+                                    )}
                                 </td>
                                 <td className="px-5 py-4 text-center">
                                     <button
