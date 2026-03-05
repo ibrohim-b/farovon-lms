@@ -1,9 +1,12 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
 import { useMotivation } from '../../hooks/useMotivation';
 import { FaBell, FaSearch, FaUserCircle, FaStar } from 'react-icons/fa';
+import LanguageSwitcher from '../common/LanguageSwitcher';
 
 const Header: React.FC = () => {
+    const { t } = useTranslation();
     const { user, logout } = useAuth();
     const { points } = useMotivation();
 
@@ -18,7 +21,7 @@ const Header: React.FC = () => {
                     <input
                         type="text"
                         className="pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)] focus:border-[var(--color-primary)] w-64"
-                        placeholder="Search courses, resources..."
+                        placeholder={t('header.search')}
                     />
                 </div>
             </div>
@@ -42,14 +45,15 @@ const Header: React.FC = () => {
                 </button>
 
                 {/* User Profile Dropdown Placeholder */}
-                <div className="flex items-center space-x-2 cursor-pointer group">
+                <LanguageSwitcher />
+                <div className="flex items-center space-x-2 cursor-pointer group ml-4">
                     <FaUserCircle size={28} className="text-gray-400 group-hover:text-[var(--color-primary)]" />
                     <div className="hidden md:block text-sm">
                         <p className="font-semibold text-gray-700">{user?.name || 'User'}</p>
                         <p className="text-xs text-gray-500 capitalize">{user?.role || 'Guest'}</p>
                     </div>
                     <button onClick={logout} className="ml-2 text-xs text-red-500 hover:underline">
-                        Logout
+                        {t('sidebar.logout')}
                     </button>
                 </div>
             </div>

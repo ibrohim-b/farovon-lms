@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
 import {
     FaHome,
@@ -16,40 +17,41 @@ import GTokenBalance from '../common/GTokenBalance';
 
 
 const Sidebar: React.FC = () => {
+    const { t } = useTranslation();
     const { user } = useAuth();
     const isStudent = ['STUDENT', 'EMPLOYEE', 'INTERN'].includes(user?.role ?? '');
 
     const studentLinks = [
-        { to: '/', icon: <FaHome />, label: 'Dashboard' },
-        { to: '/courses', icon: <FaBook />, label: 'Courses' },
-        { to: '/forum', icon: <FaComments />, label: 'Forum' },
-        { to: '/faq', icon: <FaLightbulb />, label: 'FAQ' },
-        { to: '/profile', icon: <FaTrophy />, label: 'Achievements' },
-        { to: '/rewards', icon: <FaStore />, label: 'Rewards' },
+        { to: '/', icon: <FaHome />, label: t('sidebar.dashboard') },
+        { to: '/courses', icon: <FaBook />, label: t('sidebar.courses') },
+        { to: '/forum', icon: <FaComments />, label: t('sidebar.forum') },
+        { to: '/faq', icon: <FaLightbulb />, label: t('sidebar.faq') },
+        { to: '/profile', icon: <FaTrophy />, label: t('sidebar.myContribution') },
+        { to: '/rewards', icon: <FaStore />, label: t('sidebar.shop') },
     ];
 
     const teacherLinks = [
-        { to: '/', icon: <FaHome />, label: 'Dashboard' },
-        { to: '/courses', icon: <FaBook />, label: 'Manage Courses' },
-        { to: '/forum', icon: <FaComments />, label: 'Forum' },
-        { to: '/faq', icon: <FaLightbulb />, label: 'FAQ' },
-        { to: '/manage/faq', icon: <FaLightbulb />, label: 'Manage FAQs' },
-        { to: '/students', icon: <FaUsers />, label: 'Students' },
-        { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
-        { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
+        { to: '/', icon: <FaHome />, label: t('sidebar.dashboard') },
+        { to: '/courses', icon: <FaBook />, label: t('sidebar.courses') },
+        { to: '/forum', icon: <FaComments />, label: t('sidebar.forum') },
+        { to: '/faq', icon: <FaLightbulb />, label: t('sidebar.faq') },
+        { to: '/manage/faq', icon: <FaLightbulb />, label: t('sidebar.faq') },
+        { to: '/students', icon: <FaUsers />, label: t('sidebar.users') },
+        { to: '/admin/users', icon: <FaUsers />, label: t('sidebar.users') },
+        { to: '/admin/analytics', icon: <FaChartBar />, label: t('sidebar.analytics') },
     ];
 
     const adminLinks = [
-        { to: '/', icon: <FaHome />, label: 'Dashboard' },
-        { to: '/courses', icon: <FaBook />, label: 'All Courses' },
-        { to: '/forum', icon: <FaComments />, label: 'Forum' },
-        { to: '/faq', icon: <FaLightbulb />, label: 'FAQ' },
-        { to: '/manage/faq', icon: <FaLightbulb />, label: 'Manage FAQs' },
-        { to: '/admin/users', icon: <FaUsers />, label: 'User Management' },
-        { to: '/admin/analytics', icon: <FaChartBar />, label: 'Analytics' },
-        { to: '/admin/shop', icon: <FaStore />, label: 'Shop Manager' },
-        { to: '/admin/shop-requests', icon: <FaStore />, label: 'Reward Requests' },
-        { to: '/admin/settings', icon: <FaCog />, label: 'Settings' },
+        { to: '/', icon: <FaHome />, label: t('sidebar.dashboard') },
+        { to: '/courses', icon: <FaBook />, label: t('sidebar.courses') },
+        { to: '/forum', icon: <FaComments />, label: t('sidebar.forum') },
+        { to: '/faq', icon: <FaLightbulb />, label: t('sidebar.faq') },
+        { to: '/manage/faq', icon: <FaLightbulb />, label: t('sidebar.faq') },
+        { to: '/admin/users', icon: <FaUsers />, label: t('sidebar.users') },
+        { to: '/admin/analytics', icon: <FaChartBar />, label: t('sidebar.analytics') },
+        { to: '/admin/shop', icon: <FaStore />, label: t('sidebar.shopManagement') },
+        { to: '/admin/shop-requests', icon: <FaStore />, label: t('sidebar.shop') },
+        { to: '/admin/settings', icon: <FaCog />, label: t('sidebar.settings') },
     ];
 
     // const links = user?.role === 'ADMIN' ? adminLinks :
@@ -87,7 +89,7 @@ const Sidebar: React.FC = () => {
             {/* Navigation */}
             <nav className="flex-1 overflow-y-auto py-4">
                 <ul className="space-y-1">
-                    {links.map((link) => (
+                    {links.map((link: { to: string; icon: React.ReactNode; label: string }) => (
                         <li key={link.to}>
                             <NavLink
                                 to={link.to}

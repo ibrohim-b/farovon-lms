@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useMotivation } from '../../hooks/useMotivation';
 import MainLayout from '../../components/layout/MainLayout';
 import Card from '../../components/common/Card';
@@ -39,6 +40,7 @@ interface AnalyticsData {
 }
 
 const Dashboard: React.FC = () => {
+    const { t } = useTranslation();
     const { user } = useAuth();
     const navigate = useNavigate();
     const { achievements } = useMotivation();
@@ -104,9 +106,9 @@ const Dashboard: React.FC = () => {
                 {/* Welcome Banner */}
                 <div className="bg-gradient-to-r from-blue-600 to-blue-400 rounded-xl p-8 text-white shadow-md relative overflow-hidden">
                     <div className="relative z-10">
-                        <h1 className="text-3xl font-bold mb-2">Welcome back, {user?.name}!</h1>
+                        <h1 className="text-3xl font-bold mb-2">{t('dashboard.welcomeBack', { name: user?.name })}</h1>
                         <p className="text-blue-100 max-w-xl">
-                            You're doing great. Continue your development path to unlock more skills and rewards.
+                            {t('dashboard.bannerSubtitle')}
                         </p>
                     </div>
                     <div className="absolute top-0 right-0 -mt-10 -mr-10 opacity-20">
@@ -119,7 +121,7 @@ const Dashboard: React.FC = () => {
                     <div className="lg:col-span-2 space-y-6">
                         {/* Mandatory Training Section */}
                         <div id="tour-mandatory">
-                            <h2 className="text-xl font-bold text-gray-800 mb-4">Mandatory Training</h2>
+                            <h2 className="text-xl font-bold text-gray-800 mb-4">{t('dashboard.mandatoryTraining')}</h2>
                             {mandatoryCourses.length > 0 ? (
                                 <div className="space-y-4">
                                     {mandatoryCourses.map((course) => (
@@ -129,20 +131,20 @@ const Dashboard: React.FC = () => {
                                                     <h3 className="font-semibold text-gray-800 text-lg">{course.title}</h3>
                                                     <p className="text-sm text-gray-500 line-clamp-1">{course.description}</p>
                                                     <div className="flex items-center gap-2 mt-2">
-                                                        <Badge variant="danger" size="sm">Required</Badge>
-                                                        <span className="text-[10px] font-bold text-gray-400">{(course.current_user_enrollment?.progress ?? 0)}% COMPLETE</span>
+                                                        <Badge variant="danger" size="sm">{t('dashboard.required')}</Badge>
+                                                        <span className="text-[10px] font-bold text-gray-400">{(course.current_user_enrollment?.progress ?? 0)}% {t('dashboard.complete')}</span>
                                                     </div>
                                                     {course.current_user_enrollment?.deadline && (
                                                         <div className={`flex items-center gap-1.5 text-xs font-semibold mt-2 ${course.current_user_enrollment.missed_deadline ? 'text-red-600' : 'text-amber-600'}`}>
                                                             {course.current_user_enrollment.missed_deadline
-                                                                ? <><FaExclamationTriangle size={10} /> Missed deadline · {formatDeadline(course.current_user_enrollment.deadline)}</>
-                                                                : <><FaClock size={10} /> Due: {formatDeadline(course.current_user_enrollment.deadline)}</>
+                                                                ? <><FaExclamationTriangle size={10} /> {t('dashboard.missedDeadline')} · {formatDeadline(course.current_user_enrollment.deadline)}</>
+                                                                : <><FaClock size={10} /> {t('dashboard.due', { date: formatDeadline(course.current_user_enrollment.deadline) })}</>
                                                             }
                                                         </div>
                                                     )}
                                                 </div>
                                                 <Button size="sm" variant="primary" onClick={() => navigate(`/courses/${course.id}/learn`)}>
-                                                    {(course.current_user_enrollment?.progress ?? 0) > 0 ? "Continue →" : "Start →"}
+                                                    {(course.current_user_enrollment?.progress ?? 0) > 0 ? `${t('dashboard.continue')} →` : `${t('dashboard.start')} →`}
                                                 </Button>
                                             </div>
                                             <ProgressBar progress={course.current_user_enrollment?.progress ?? 0} height="h-1" showText={false} color="bg-red-500" />
@@ -151,7 +153,7 @@ const Dashboard: React.FC = () => {
                                 </div>
                             ) : (
                                 <Card className="p-6 text-center bg-gray-50 text-gray-500">
-                                    No mandatory training assigned right now. You're all caught up!
+                                    {t('dashboard.noMandatory')}
                                 </Card>
                             )}
                         </div>
@@ -159,7 +161,7 @@ const Dashboard: React.FC = () => {
                         {/* My Learning Section */}
                         {myLearningCourses.length > 0 && (
                             <div className="pt-6 border-t" id="tour-my-learning">
-                                <h2 className="text-xl font-bold text-gray-800 mb-4">My Learning</h2>
+                                <h2 className="text-xl font-bold text-gray-800 mb-4">{t('dashboard.myLearning')}</h2>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {myLearningCourses.map(course => (
                                         <Card key={course.id} hoverable className="p-5 flex flex-col justify-between h-full">
@@ -169,17 +171,17 @@ const Dashboard: React.FC = () => {
                                                 {course.current_user_enrollment?.deadline && (
                                                     <div className={`flex items-center gap-1.5 text-[10px] font-semibold mb-3 ${course.current_user_enrollment.missed_deadline ? 'text-red-600' : 'text-amber-600'}`}>
                                                         {course.current_user_enrollment.missed_deadline
-                                                            ? <><FaExclamationTriangle size={9} /> Missed deadline</>
-                                                            : <><FaClock size={9} /> Due: {formatDeadline(course.current_user_enrollment.deadline)}</>
+                                                            ? <><FaExclamationTriangle size={9} /> {t('dashboard.missedDeadline')}</>
+                                                            : <><FaClock size={9} /> {t('dashboard.due', { date: formatDeadline(course.current_user_enrollment.deadline) })}</>
                                                         }
                                                     </div>
                                                 )}
                                             </div>
                                             <div className="mt-auto">
                                                 <ProgressBar progress={course.current_user_enrollment?.progress ?? 0} height="h-1.5" showText={false} color={(course.current_user_enrollment?.progress ?? 0) === 100 ? "bg-green-500" : "bg-blue-500"} />
-                                                <p className="text-xs text-gray-500 mt-2">{(course.current_user_enrollment?.progress ?? 0) === 100 ? 'Completed' : `Progress: ${(course.current_user_enrollment?.progress ?? 0)}%`}</p>
+                                                <p className="text-xs text-gray-500 mt-2">{(course.current_user_enrollment?.progress ?? 0) === 100 ? t('dashboard.completed') : t('dashboard.progress', { progress: (course.current_user_enrollment?.progress ?? 0) })}</p>
                                                 <Button size="sm" variant="outline" fullWidth className="mt-3" onClick={() => navigate(`/courses/${course.id}/learn`)}>
-                                                    {(course.current_user_enrollment?.progress ?? 0) === 100 ? 'Review' : 'Continue'}
+                                                    {(course.current_user_enrollment?.progress ?? 0) === 100 ? t('dashboard.review') : t('dashboard.continue')}
                                                 </Button>
                                             </div>
                                         </Card>
@@ -190,7 +192,7 @@ const Dashboard: React.FC = () => {
 
                         {/* Browse Catalog Section */}
                         <div id="tour-catalog" className="pt-6 border-t">
-                            <h2 className="text-xl font-bold text-gray-800 mb-4">Browse Catalog</h2>
+                            <h2 className="text-xl font-bold text-gray-800 mb-4">{t('dashboard.browseCatalog')}</h2>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 {catalogCourses.map(course => (
                                     <Card key={course.id} hoverable className="p-5 flex flex-col justify-between h-full">
@@ -198,7 +200,7 @@ const Dashboard: React.FC = () => {
                                             <h3 className="font-semibold text-gray-800 mb-2">{course.title}</h3>
                                             <p className="text-sm text-gray-500 line-clamp-2 mb-4">{course.description}</p>
                                         </div>
-                                        <Button size="sm" variant="primary" fullWidth className="mt-auto" onClick={() => enrollInCourse(course.id)}>Enroll Now</Button>
+                                        <Button size="sm" variant="primary" fullWidth className="mt-auto" onClick={() => enrollInCourse(course.id)}>{t('dashboard.enrollNow')}</Button>
                                     </Card>
                                 ))}
                             </div>
@@ -209,23 +211,23 @@ const Dashboard: React.FC = () => {
                     <div className="space-y-6" id="tour-sidebar-profile">
                         {/* Points Card */}
                         <Card className="p-6 text-center">
-                            <h3 className="text-gray-500 font-medium mb-4">Your Balance</h3>
+                            <h3 className="text-gray-500 font-medium mb-4">{t('dashboard.yourBalance')}</h3>
                             <div className="flex justify-center mb-4">
                                 <GTokenBalance variant="large" />
                             </div>
                             <p className="text-xs text-gray-500 mt-2 bg-gray-50 py-2 rounded-lg">
-                                Complete lessons and pass exams to earn more points!
+                                {t('dashboard.earnMorePoints')}
                             </p>
                             <Button variant="primary" fullWidth className="mt-6" onClick={() => navigate('/rewards')}>
-                                Visit Rewards Shop →
+                                {t('dashboard.visitShop')}
                             </Button>
                         </Card>
 
                         {/* Achievements Preview */}
                         <Card className="p-6">
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="font-bold text-gray-800">Recent Achievements</h3>
-                                <a href="/profile" className="text-sm text-blue-600 hover:underline">View All</a>
+                                <h3 className="font-bold text-gray-800">{t('dashboard.recentAchievements')}</h3>
+                                <a href="/profile" className="text-sm text-blue-600 hover:underline">{t('dashboard.viewAll')}</a>
                             </div>
                             <div className="space-y-4">
                                 {achievements.slice(0, 3).map((ach) => (
@@ -250,15 +252,15 @@ const Dashboard: React.FC = () => {
     const renderMentorDashboard = () => {
         const isHR = user?.role === 'HR';
         const stats = isHR && analytics ? [
-            { label: 'Total Users', value: analytics.total_users, color: 'bg-blue-500' },
-            { label: 'Total Courses', value: analytics.total_courses, color: 'bg-purple-500' },
-            { label: 'Completed', value: analytics.completed_count, color: 'bg-green-500' },
-            { label: 'Active Enrollments', value: analytics.active_count, color: 'bg-yellow-500' },
+            { label: t('dashboard.totalUsers'), value: analytics.total_users, color: 'bg-blue-500' },
+            { label: t('dashboard.totalCourses'), value: analytics.total_courses, color: 'bg-purple-500' },
+            { label: t('dashboard.completed'), value: analytics.completed_count, color: 'bg-green-500' },
+            { label: t('dashboard.activeEnrollments'), value: analytics.active_count, color: 'bg-yellow-500' },
         ] : [
-            { label: 'My Courses', value: courses.length, color: 'bg-blue-500' },
-            { label: 'Total Enrolled', value: courses.length * 5, color: 'bg-purple-500' },
-            { label: 'Completed', value: 3, color: 'bg-green-500' },
-            { label: 'Pending Review', value: 1, color: 'bg-yellow-500' },
+            { label: t('dashboard.myCourses'), value: courses.length, color: 'bg-blue-500' },
+            { label: t('dashboard.totalEnrolled'), value: courses.length * 5, color: 'bg-purple-500' },
+            { label: t('dashboard.completed'), value: 3, color: 'bg-green-500' },
+            { label: t('dashboard.pendingReview'), value: 1, color: 'bg-yellow-500' },
         ];
 
         return (
@@ -266,8 +268,8 @@ const Dashboard: React.FC = () => {
                 {/* Welcome Banner */}
                 <div className="bg-gradient-to-r from-indigo-600 to-purple-500 rounded-xl p-8 text-white shadow-md relative overflow-hidden">
                     <div className="relative z-10">
-                        <h1 className="text-3xl font-bold mb-2">{isHR ? 'HR Dashboard' : 'Mentor Portal'}</h1>
-                        <p className="text-indigo-100">{isHR ? 'Monitor team learning and development.' : 'Manage your courses and track student progress.'}</p>
+                        <h1 className="text-3xl font-bold mb-2">{isHR ? t('dashboard.hrDashboard') : t('dashboard.mentorPortal')}</h1>
+                        <p className="text-indigo-100">{isHR ? t('dashboard.hrWelcomeSubtitle') : t('dashboard.mentorWelcomeSubtitle')}</p>
                     </div>
                     <div className="absolute top-0 right-0 -mt-8 -mr-8 opacity-20"><FaMedal size={180} /></div>
                 </div>
@@ -285,15 +287,15 @@ const Dashboard: React.FC = () => {
                 {/* Published Courses */}
                 <div>
                     <div className="flex justify-between items-center mb-4">
-                        <h2 className="text-xl font-bold text-gray-800">{isHR ? 'All Courses' : 'Your Courses'}</h2>
+                        <h2 className="text-xl font-bold text-gray-800">{isHR ? t('dashboard.totalCourses') : t('dashboard.myCourses')}</h2>
                         <div className="flex gap-3 items-center">
-                            {isHR && <Button size="sm" variant="outline" onClick={() => navigate('/admin/analytics')}>View Analytics →</Button>}
-                            <a href="/manage/courses" className="text-sm text-blue-600 hover:underline font-medium">Manage all →</a>
+                            {isHR && <Button size="sm" variant="outline" onClick={() => navigate('/admin/analytics')}>{t('dashboard.manageAll')}</Button>}
+                            <a href="/manage/courses" className="text-sm text-blue-600 hover:underline font-medium">{t('dashboard.manageAll')}</a>
                         </div>
                     </div>
                     {courses.length === 0 ? (
                         <Card className="p-8 text-center bg-gray-50 border-dashed">
-                            <p className="text-gray-500">No courses yet. <a href="/manage/courses" className="text-blue-600 hover:underline">Create your first course</a>.</p>
+                            <p className="text-gray-500">{t('dashboard.noCoursesYet')} <a href="/manage/courses" className="text-blue-600 hover:underline">{t('dashboard.createFirstCourse')}</a>.</p>
                         </Card>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -302,8 +304,8 @@ const Dashboard: React.FC = () => {
                                     <h3 className="font-semibold text-gray-800 truncate mb-1">{course.title}</h3>
                                     <p className="text-sm text-gray-500 line-clamp-2 mb-3">{course.description}</p>
                                     <div className="flex justify-between items-center">
-                                        <Badge variant="gray" size="sm">{course.author_id === user?.id ? 'Your Course' : 'Shared'}</Badge>
-                                        <a href={`/courses/${course.id}/edit`} className="text-xs text-blue-600 hover:underline">Edit →</a>
+                                        <Badge variant="gray" size="sm">{course.author_id === user?.id ? t('dashboard.yourCourse') : t('dashboard.shared')}</Badge>
+                                        <a href={`/courses/${course.id}/edit`} className="text-xs text-blue-600 hover:underline">{t('dashboard.edit')}</a>
                                     </div>
                                 </Card>
                             ))}
@@ -332,8 +334,8 @@ const Dashboard: React.FC = () => {
                 {/* Welcome Banner */}
                 <div className="bg-gradient-to-r from-gray-800 to-gray-600 rounded-xl p-8 text-white shadow-md relative overflow-hidden">
                     <div className="relative z-10">
-                        <h1 className="text-3xl font-bold mb-2">Admin Dashboard</h1>
-                        <p className="text-gray-300">Full system overview and control panel.</p>
+                        <h1 className="text-3xl font-bold mb-2">{t('dashboard.adminDashboard')}</h1>
+                        <p className="text-gray-300">{t('dashboard.adminWelcomeSubtitle')}</p>
                     </div>
                     <div className="absolute top-0 right-0 -mt-8 -mr-8 opacity-10"><FaMedal size={180} /></div>
                 </div>
@@ -350,13 +352,13 @@ const Dashboard: React.FC = () => {
 
                 {/* Quick Actions */}
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 mb-4">Quick Actions</h2>
+                    <h2 className="text-xl font-bold text-gray-800 mb-4">{t('dashboard.quickActions')}</h2>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         {[
-                            { label: 'View Analytics', href: '/admin/analytics', desc: 'Detailed platform analytics and reports.' },
-                            { label: 'Manage Users', href: '/admin/users', desc: 'Add, edit, or remove platform users.' },
-                            { label: 'Course Library', href: '/courses', desc: 'Browse all published courses.' },
-                            { label: 'Create Course', href: '/manage/courses', desc: 'Build a new training course.' },
+                            { label: t('sidebar.analytics'), href: '/admin/analytics', desc: t('dashboard.adminWelcomeSubtitle') },
+                            { label: t('sidebar.users'), href: '/admin/users', desc: t('dashboard.bannerSubtitle') },
+                            { label: t('sidebar.courses'), href: '/courses', desc: t('dashboard.browseCatalog') },
+                            { label: t('dashboard.createFirstCourse'), href: '/manage/courses', desc: t('dashboard.createFirstCourse') },
                         ].map(action => (
                             <a key={action.label} href={action.href}>
                                 <Card hoverable className="p-5 h-full">
