@@ -58,12 +58,39 @@ def migrate_db():
                 title,
                 body,
                 answers_text,
-                content='',
                 tokenize='unicode61 remove_diacritics 2'
             )
         """)
         con.commit()
         print("Migration: created 'faq_fts' FTS5 virtual table.")
+
+    # ── FTS Sync Triggers ─────────────────────────────────────────────────────
+    # Create triggers to keep faq_fts in sync with faq_entries
+    for event, suffix in [("INSERT", "ai"), ("DELETE", "ad"), ("UPDATE", "au")]:
+        trigger_name = f"faq_entries_{suffix}"
+        cur.execute(f"SELECT name FROM sqlite_master WHERE type='trigger' AND name='{trigger_name}'")
+        if not cur.fetchone():
+            if event == "INSERT":
+                cur.execute(f"""
+                    CREATE TRIGGER {trigger_name} AFTER INSERT ON faq_entries BEGIN
+                        INSERT INTO faq_fts(entry_id, title, body) VALUES (new.id, new.title, new.body);
+                    END;
+                """)
+            elif event == "DELETE":
+                cur.execute(f"""
+                    CREATE TRIGGER {trigger_name} AFTER DELETE ON faq_entries BEGIN
+                        DELETE FROM faq_fts WHERE entry_id = old.id;
+                    END;
+                """)
+            elif event == "UPDATE":
+                cur.execute(f"""
+                    CREATE TRIGGER {trigger_name} AFTER UPDATE ON faq_entries BEGIN
+                        DELETE FROM faq_fts WHERE entry_id = old.id;
+                        INSERT INTO faq_fts(entry_id, title, body) VALUES (new.id, new.title, new.body);
+                    END;
+                """)
+            con.commit()
+            print(f"Migration: created trigger {trigger_name}")
 
     # ── faq_suggestions (created by SQLAlchemy create_all, but ensure it exists) ─
     cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='faq_suggestions'")
@@ -177,3 +204,27 @@ def seed_db():
     finally:
         db.close()
 
+
+def seed_ai_board():
+    """Ensure the 🤖 AI Support forum board exists. Called once on startup."""
+    from backend.models import Forum, User
+    db = SessionLocal()
+    try:
+        existing = db.query(Forum).filter(Forum.name == "🤖 AI Support").first()
+        if not existing:
+            creator = db.query(User).first()
+            if not creator:
+                return  # No users yet — will be seeded on next startup
+            board = Forum(
+                name="🤖 AI Support",
+                description="Threads created by the AI assistant. Open threads are awaiting human answers; archived threads were resolved by the AI.",
+                creator_id=creator.id,
+            )
+            db.add(board)
+            db.commit()
+            print("Seeded '🤖 AI Support' forum board.")
+    except Exception as e:
+        print(f"Error seeding AI board: {e}")
+        db.rollback()
+    finally:
+        db.close()

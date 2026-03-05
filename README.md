@@ -1,73 +1,55 @@
-# React + TypeScript + Vite
+# Farovon LMS 🚀
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**Empowering Teams Through Integrated Learning, Gamification, and Collaboration.**
 
-Currently, two official plugins are available:
+Farovon LMS is a state-of-the-art Learning Management System designed for modern enterprises. It combines a robust course builder, real-time analytics, a gamified rewards system, and a collaborative forum into a single, seamless experience.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+![Project Preview](https://via.placeholder.com/800x400?text=Farovon+LMS+Interface) *(Replace with actual screenshot)*
 
-## React Compiler
+## 🌟 Key Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **🎯 Intelligent Onboarding**: Automated course assignments for new hires and interns.
+- **🛠️ Professional Course Builder**: Drag-and-drop interface for creating complex modules and lessons (Videos, Quizzes, Exams).
+- **🎮 Gamification (Shop & Points)**: Earn XP and Farovon Coins to redeem real-world rewards.
+- **📊 Real-time Analytics**: Comprehensive insights for HR, CEO, and Mentors to track team progress.
+- **💬 Community Forum**: Structured discussions and integrated FAQ management.
+- **⚡ Ultra-Responsive UI**: Built with React and Vanilla CSS for a premium, fast-loading experience.
 
-## Expanding the ESLint configuration
+## 🚀 Quick Start
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### Prerequisites
+- Python 3.9+
+- Node.js 18+
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### Backend Setup
+1. `cd backend`
+2. `pip install -r requirements.txt`
+3. `uvicorn main:app --reload`
+*The database (SQLite) will automatically seed with default users and courses on first start.*
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+### Frontend Setup
+1. `npm install`
+2. `npm run dev`
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+### Default Credentials
+| Role | Email | Password |
+|---|---|---|
+| Admin/CEO | `ceo@farovon.tj` | `password` |
+| HR | `hr@farovon.tj` | `password` |
+| Mentor | `mentor@farovon.tj` | `password` |
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## 🛠️ Tech Stack
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- **Frontend**: React 19, Vite, TypeScript, Lucide Icons, Chart.js.
+- **Backend**: FastAPI (Python), SQLAlchemy, Pydantic.
+- **Database**: SQLite (default) / PostgreSQL support.
+- **Design**: Modern Vanilla CSS, Glassmorphism, Micro-animations.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## 📚 Documentation
+
+- [Features Deep Dive](docs/FEATURES.md)
+- [System Architecture](docs/ARCHITECTURE.md)
+- [Presentation Guide](docs/PRESENTATION.md)
+
+---
+*Built with ❤️ for the Hackathon.*

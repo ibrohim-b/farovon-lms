@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.database import engine, Base, get_db, seed_db, migrate_db
+from backend.database import engine, Base, get_db, seed_db, migrate_db, seed_ai_board
 from backend.routers import auth, courses, admin, analytics, forum, comments, gamification, faq
 from backend.routers.gamification import seed_shop_items
 
@@ -16,6 +16,9 @@ try:
     seed_shop_items(_seed_db)
 finally:
     _seed_db.close()
+
+# Seed the AI Support forum board
+seed_ai_board()
 
 
 app = FastAPI(title="Farovon LMS API")

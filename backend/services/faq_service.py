@@ -27,6 +27,7 @@ import os
 from collections import Counter
 from typing import Optional
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.models import (
@@ -363,3 +364,321 @@ def get_ranked_answers(db: Session, faq_id: int) -> list[FaqAnswer]:
         )
 
     return sorted(answers, key=sort_key)
+
+
+# ── AI Search & Auto-Ticketing ────────────────────────────────────────────────
+
+from backend.models import Forum, ForumMember  # noqa: E402
+
+
+def _fts5_search(db: Session, question: str, limit: int = 5) -> list[FaqEntry]:
+    """Run an FTS5 full-text search against the faq_fts virtual table."""
+    try:
+        # Prepare a flexible OR search for keywords
+        # Split by spaces, remove very short words, escape quotes
+        tokens = [t.replace('"', '""') for t in question.split() if len(t) > 1]
+        if not tokens:
+            # Fallback to simple match if no keywords
+            safe_q = question.replace('"', '""')
+        else:
+            # Use default AND for better precision. 
+            # Space between double-quoted tokens means they must ALL be present.
+            safe_q = " ".join(f'"{t}"' for t in tokens)
+
+        print(f"DEBUG: FTS5 query string: {safe_q}")
+        
+        rows = db.execute(
+            text("SELECT entry_id FROM faq_fts WHERE faq_fts MATCH :q ORDER BY rank LIMIT :lim"),
+            {"q": safe_q, "lim": limit},
+        ).fetchall()
+        if not rows:
+            return []
+        ids = [r[0] for r in rows]
+        return db.query(FaqEntry).filter(
+            FaqEntry.id.in_(ids),
+            FaqEntry.is_published.is_(True),
+        ).all()
+    except Exception as exc:
+        logger.warning("FTS5 search failed, falling back to LIKE: %s", exc)
+        # Graceful fallback: simple LIKE search
+        kw = f"%{question[:60]}%"
+        return (
+            db.query(FaqEntry)
+            .filter(
+                FaqEntry.is_published.is_(True),
+                (FaqEntry.title.ilike(kw)) | (FaqEntry.body.ilike(kw)),
+            )
+            .limit(limit)
+            .all()
+        )
+
+
+import os
+from openai import OpenAI
+
+# Initialize the OpenAI client
+# Priority: Environment Var > Hardware-coded fallback (for dev)
+openai_api_key = os.getenv("OPENAI_API_KEY", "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")
+openai_base_url = os.getenv("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+
+openai_client = OpenAI(
+  base_url=openai_base_url,
+  api_key=openai_api_key,
+)
+
+def mock_llm_answer(question: str, context_entries: list[FaqEntry]) -> str:
+    """
+    Template-based answer assembly — no external API required.
+    Fallback in case OPENAI_API_KEY is not set.
+    """
+    if not context_entries:
+        return (
+            "I wasn't able to find a direct answer in the knowledge base for your question. "
+            "I've created a support ticket so a team member can help you shortly. "
+            "You can track it in the 🤖 AI Support forum board."
+        )
+
+    # Build a readable summary from the top context entries
+    parts: list[str] = []
+    for entry in context_entries[:3]:
+        # Pick the best answer (accepted or highest liked)
+        best = None
+        for a in sorted(
+            entry.answers,
+            key=lambda x: (-int(x.is_accepted), -(x.like_count or 0)),
+        ):
+            best = a
+            break
+
+        if best:
+            parts.append(
+                f"**{entry.title}**\n{best.content[:400]}"
+                + ("…" if len(best.content) > 400 else "")
+            )
+        else:
+            parts.append(f"**{entry.title}**\n{entry.body[:300]}")
+
+    answer = (
+        "Based on our knowledge base, here's what I found:\n\n"
+        + "\n\n---\n\n".join(parts)
+    )
+    return answer
+
+def generate_ai_answer(question: str, context_entries: list[FaqEntry]) -> str:
+    """
+    Generate an answer using OpenRouter (Gemma 3 27B).
+    Falls back to mock if API key not configured or call fails.
+    """
+    if not context_entries:
+        return (
+            "I wasn't able to find a direct answer in our Knowledge Base for your question. "
+            "I've created a support ticket so a team member can help you shortly. "
+            "You can track it in the 🤖 AI Support forum board."
+        )
+
+    if not openai_client:
+        print("DEBUG: OpenRouter client not initialized.")
+        return mock_llm_answer(question, context_entries)
+
+    # Build context text
+    context_text = ""
+    for i, entry in enumerate(context_entries[:20]):
+        best_content = entry.body
+        for a in sorted(entry.answers, key=lambda x: (-int(x.is_accepted), -(x.like_count or 0))):
+            best_content = a.content
+            break
+        context_text += f"\n--- Entry {i+1}: {entry.title} ---\n{best_content}\n"
+
+    print(f"DEBUG: Found {len(context_entries)} context entries for AI.")
+    
+    models_to_try = [
+        "google/gemma-3-27b-it:free",
+        "meta-llama/llama-3.2-3b-instruct:free",
+        "mistralai/mistral-small-3.1-24b-instruct:free"
+    ]
+
+    context_payload = f"Context:\n{context_text}\n\nQuestion: {question}"
+
+    for model_name in models_to_try:
+        try:
+            print(f"DEBUG: Attempting AI answer with {model_name}...")
+            completion = openai_client.chat.completions.create(
+                model=model_name,
+            messages=[
+                    {
+                        "role": "user",
+                        "content": f"""
+                You are a Farovon LMS assistant.
+
+                Answer ONLY using the provided context.
+                Be concise and structured and keep answers short.
+
+                {context_payload}
+                """
+                    }
+                ],
+                temperature=0.3,
+                max_tokens=800,
+            )
+
+            if completion.choices and completion.choices[0].message.content:
+                print(f"DEBUG: AI Success with {model_name}")
+                return completion.choices[0].message.content
+        except Exception as e:
+            print(f"DEBUG: Model {model_name} failed: {e}")
+            continue # Try next model
+
+    print("DEBUG: All AI models failed. Falling back to mock LLM.")
+    return mock_llm_answer(question, context_entries)
+
+
+# def generate_ai_answer(question: str, context_entries: list[FaqEntry]) -> str:
+#     """
+#     Generate an answer using OpenAI, or fallback to the mock LLM if no API key is set.
+#     """
+#     if not context_entries:
+#         return (
+#             "I wasn't able to find a direct answer in the knowledge base for your question. "
+#             "I've created a support ticket so a team member can help you shortly. "
+#             "You can track it in the 🤖 AI Support forum board."
+#         )
+
+#     if not openai_client:
+#         logger.warning("OPENAI_API_KEY is not set. Falling back to mock LLM.")
+#         return mock_llm_answer(question, context_entries)
+
+#     # Prepare the context for the AI
+#     context_text = ""
+#     for i, entry in enumerate(context_entries[:3]):
+#         best_content = entry.body
+#         for a in sorted(entry.answers, key=lambda x: (-int(x.is_accepted), -(x.like_count or 0))):
+#             best_content = a.content
+#             break
+#         context_text += f"\n--- Entry {i+1}: {entry.title} ---\n{best_content}\n"
+
+#     try:
+#         response = openai_client.chat.completions.create(
+#             model="google/gemma-3-27b-it:free",
+#             messages=[
+#                 {
+#                     "role": "system",
+#                     "content": (
+#                         "You are an AI support assistant for Farovon LMS. "
+#                         "Your job is to answer user questions based *only* on the provided knowledge base context. "
+#                         "Be helpful, concise, and use formatting like bold text or bullet points to make your answer easy to read. "
+#                         "Do not mention the words 'knowledge base' or 'context entries'. "
+#                         "If the answer is not contained in the context, say that you cannot find the answer and have created a support ticket."
+#                     )
+#                 },
+#                 {
+#                     "role": "user",
+#                     "content": f"Context:\n{context_text}\n\nQuestion: {question}"
+#                 }
+#             ],
+#             temperature=0.3,
+#             max_tokens=600,
+#         )
+#         print(response.choices[0].message.content)
+#         return response.choices[0].message.content or mock_llm_answer(question, context_entries)
+#     except Exception as e:
+#         logger.error(f"OpenAI API error: {e}")
+#         return mock_llm_answer(question, context_entries)
+
+
+def ai_search(db: Session, question: str) -> dict:
+    """
+    Main AI search entry point.
+    Returns: { answer: str, context_entries: list[FaqEntry], found: bool }
+    """
+    context_entries = _fts5_search(db, question, limit=5)
+    found = len(context_entries) > 0
+    
+    ai_context = list(context_entries)
+    if not found:
+        print("DEBUG: No exact FTS5 matches. Falling back to full knowledge base for AI context.")
+        ai_context = db.query(FaqEntry).filter(FaqEntry.is_published.is_(True)).limit(20).all()
+
+    answer = generate_ai_answer(question, ai_context)
+    return {
+        "answer": answer,
+        "context_entries": context_entries,
+        "found": found,
+    }
+
+
+def get_or_create_ai_board(db: Session) -> Forum:
+    """Return the 🤖 AI Support forum board, creating it if it doesn't exist."""
+    board = db.query(Forum).filter(Forum.name == "🤖 AI Support").first()
+    if not board:
+        creator = db.query(User).first()
+        if not creator:
+            raise RuntimeError("No users exist — cannot create AI board.")
+        board = Forum(
+            name="🤖 AI Support",
+            description=(
+                "Threads created by the AI assistant. "
+                "Open threads need a human answer; archived threads were resolved by AI."
+            ),
+            creator_id=creator.id,
+        )
+        db.add(board)
+        db.flush()
+    return board
+
+
+def create_ai_support_thread(
+    db: Session,
+    question: str,
+    ai_answer: str,
+    resolved: bool,
+    author_id: str,
+) -> ForumThread:
+    """
+    Create a ForumThread in the AI Support board.
+    - resolved=True  → status ARCHIVED (AI handled it)
+    - resolved=False → status OPEN    (needs human attention)
+    """
+    board = get_or_create_ai_board(db)
+
+    if resolved:
+        body = (
+            f"**AI Answer:**\n\n{ai_answer}\n\n"
+            "---\n*User confirmed this resolved their issue. ✅*"
+        )
+        status = ThreadStatusEnum.ARCHIVED
+    else:
+        body = (
+            f"**AI attempted answer:**\n\n{ai_answer}\n\n"
+            "---\n*⚠️ The user indicated they still need help. "
+            "Please reply below with a human answer.*"
+        )
+        status = ThreadStatusEnum.OPEN
+
+    thread = ForumThread(
+        forum_id=board.id,
+        author_id=author_id,
+        title=question[:250],  # cap title length
+        body=body,
+        status=status,
+        is_pinned=False,
+    )
+    db.add(thread)
+    db.flush()
+
+    # Auto-join the author to the board so they see replies
+    already_member = db.query(ForumMember).filter(
+        ForumMember.forum_id == board.id,
+        ForumMember.user_id == author_id,
+    ).first()
+    if not already_member:
+        db.add(ForumMember(forum_id=board.id, user_id=author_id))
+        db.flush()
+
+    db.commit()
+    db.refresh(thread)
+    logger.info(
+        "Created AI support thread %s (resolved=%s) in board %s",
+        thread.id, resolved, board.id,
+    )
+    return thread
+

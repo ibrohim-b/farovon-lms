@@ -98,6 +98,8 @@ interface ShopAnalytic {
     total_rejected: number;
     total_pending: number;
     total_points_spent: number;
+    top_items?: { name: string; count: number; revenue: number }[];
+    history?: { id: number; user_name: string; item_name: string; cost: number; status: string; created_at: string }[];
 }
 
 const Analytics: React.FC = () => {
@@ -106,25 +108,31 @@ const Analytics: React.FC = () => {
     const [usersData, setUsersData] = useState<UserAnalytic[]>([]);
     const [quizFailures, setQuizFailures] = useState<QuizFailure[]>([]);
     const [shopData, setShopData] = useState<ShopAnalytic | null>(null);
+    const [forumData, setForumData] = useState<any>(null);
+    const [faqAiData, setFaqAiData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'users' | 'failures' | 'shop'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'users' | 'failures' | 'shop' | 'forums' | 'faq-ai'>('overview');
     const [searchTerm, setSearchTerm] = useState('');
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [ovRes, courseRes, userRes, failureRes, shopRes] = await Promise.all([
+                const [ovRes, courseRes, userRes, failureRes, shopRes, forumRes, faqAiRes] = await Promise.all([
                     api.get('/analytics/overview'),
                     api.get('/analytics/courses'),
                     api.get('/analytics/users'),
                     api.get('/analytics/quiz-failures'),
                     api.get('/gamification/admin/shop-analytics'),
+                    api.get('/analytics/forums'),
+                    api.get('/analytics/faq-ai'),
                 ]);
                 setOverview(ovRes.data);
                 setCoursesData(courseRes.data);
                 setUsersData(userRes.data);
                 setQuizFailures(failureRes.data);
                 setShopData(shopRes.data);
+                setForumData(forumRes.data);
+                setFaqAiData(faqAiRes.data);
             } catch (error) {
                 console.error("Failed to fetch analytics", error);
             } finally {
@@ -537,28 +545,218 @@ const Analytics: React.FC = () => {
                         <div className="p-3 bg-indigo-100 text-indigo-600 rounded-lg"><FaChartLine size={24} /></div>
                         <div>
                             <p className="text-sm text-gray-500 font-medium">Points Spent</p>
-                            <p className="text-2xl font-bold font-mono">⚡ {shopData.total_points_spent.toLocaleString()}</p>
+                            <p className="text-2xl font-bold font-mono">⚡ {(shopData.total_points_spent || 0).toLocaleString()}</p>
                         </div>
                     </Card>
                     <Card className="p-4 flex items-center space-x-4">
                         <div className="p-3 bg-amber-100 text-amber-600 rounded-lg"><FaClock size={24} /></div>
                         <div>
                             <p className="text-sm text-gray-500 font-medium">Pending Requests</p>
-                            <p className="text-2xl font-bold text-amber-600">{shopData.total_pending}</p>
+                            <p className="text-2xl font-bold text-amber-600">{shopData.total_pending || 0}</p>
                         </div>
                     </Card>
                     <Card className="p-4 flex items-center space-x-4">
                         <div className="p-3 bg-green-100 text-green-600 rounded-lg"><FaCheckCircle size={24} /></div>
                         <div>
                             <p className="text-sm text-gray-500 font-medium">Approved Requests</p>
-                            <p className="text-2xl font-bold text-green-600">{shopData.total_approved}</p>
+                            <p className="text-2xl font-bold text-green-600">{shopData.total_approved || 0}</p>
                         </div>
                     </Card>
                     <Card className="p-4 flex items-center space-x-4">
                         <div className="p-3 bg-red-100 text-red-600 rounded-lg"><FaTimesCircle size={24} /></div>
                         <div>
                             <p className="text-sm text-gray-500 font-medium">Rejected Requests</p>
-                            <p className="text-2xl font-bold text-red-600">{shopData.total_rejected}</p>
+                            <p className="text-2xl font-bold text-red-600">{shopData.total_rejected || 0}</p>
+                        </div>
+                    </Card>
+                </div>
+
+                <Card className="p-6">
+                    <h3 className="text-lg font-bold mb-4">Top Redeemed Items</h3>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-gray-50 text-xs font-bold text-gray-500 uppercase">
+                                <tr>
+                                    <th className="px-6 py-4">Item Name</th>
+                                    <th className="px-6 py-4 text-center">Requests</th>
+                                    <th className="px-6 py-4 text-center">Total Points</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {shopData.top_items?.map((item: any, idx: number) => (
+                                    <tr key={idx} className="hover:bg-gray-50 transition-colors text-sm">
+                                        <td className="px-6 py-4 font-semibold text-gray-900">{item.name}</td>
+                                        <td className="px-6 py-4 text-center">{item.count}</td>
+                                        <td className="px-6 py-4 text-center">⚡ {item.revenue.toLocaleString()}</td>
+                                    </tr>
+                                ))}
+                                {(!shopData.top_items || shopData.top_items.length === 0) && (
+                                    <tr>
+                                        <td colSpan={3} className="px-6 py-8 text-center text-gray-400 italic">
+                                            No shop redemptions recorded yet.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </Card>
+
+                <Card className="p-6">
+                    <h3 className="text-lg font-bold mb-4">Recent Purchase History</h3>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-gray-50 text-xs font-bold text-gray-500 uppercase">
+                                <tr>
+                                    <th className="px-6 py-4">User</th>
+                                    <th className="px-6 py-4">Item</th>
+                                    <th className="px-6 py-4 text-center">Cost</th>
+                                    <th className="px-6 py-4 text-center">Status</th>
+                                    <th className="px-6 py-4 text-center">Date</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {shopData.history?.map((entry) => (
+                                    <tr key={entry.id} className="hover:bg-gray-50 transition-colors text-sm">
+                                        <td className="px-6 py-4 font-semibold text-gray-900">{entry.user_name}</td>
+                                        <td className="px-6 py-4 text-gray-600">{entry.item_name}</td>
+                                        <td className="px-6 py-4 text-center font-mono">⚡ {entry.cost}</td>
+                                        <td className="px-6 py-4 text-center">
+                                            <Badge variant={
+                                                entry.status === 'APPROVED' ? 'success' :
+                                                    entry.status === 'PENDING' ? 'warning' : 'danger'
+                                            }>
+                                                {entry.status}
+                                            </Badge>
+                                        </td>
+                                        <td className="px-6 py-4 text-center text-gray-400 text-xs">
+                                            {new Date(entry.created_at).toLocaleDateString()}
+                                        </td>
+                                    </tr>
+                                ))}
+                                {(!shopData.history || shopData.history.length === 0) && (
+                                    <tr>
+                                        <td colSpan={5} className="px-6 py-8 text-center text-gray-400 italic">
+                                            No purchase history found.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </Card>
+            </div>
+        );
+    };
+
+    const renderForumAnalytics = () => {
+        if (!forumData) return null;
+        return (
+            <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-indigo-100 text-indigo-600 rounded-lg"><FaUsers size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Total Forums</p>
+                            <p className="text-2xl font-bold">{forumData.total_forums}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-blue-100 text-blue-600 rounded-lg"><FaBook size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Total Threads</p>
+                            <p className="text-2xl font-bold">{forumData.total_threads}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-green-100 text-green-600 rounded-lg"><FaCheckCircle size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Total Replies</p>
+                            <p className="text-2xl font-bold">{forumData.total_replies}</p>
+                        </div>
+                    </Card>
+                </div>
+
+                <Card className="p-6">
+                    <h3 className="text-lg font-bold mb-4">Top Forums</h3>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-gray-50 text-xs font-bold text-gray-500 uppercase">
+                                <tr>
+                                    <th className="px-6 py-4">Forum Name</th>
+                                    <th className="px-6 py-4 text-center">Threads</th>
+                                    <th className="px-6 py-4 text-center">Replies</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {forumData.top_forums.map((f: any) => (
+                                    <tr key={f.id} className="hover:bg-gray-50 transition-colors text-sm">
+                                        <td className="px-6 py-4 font-semibold text-gray-900">{f.name}</td>
+                                        <td className="px-6 py-4 text-center">{f.thread_count}</td>
+                                        <td className="px-6 py-4 text-center">{f.reply_count}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </Card>
+            </div>
+        );
+    };
+
+    const renderFaqAiAnalytics = () => {
+        if (!faqAiData) return null;
+        return (
+            <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-indigo-100 text-indigo-600 rounded-lg"><FaBook size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Total FAQs</p>
+                            <p className="text-2xl font-bold">{faqAiData.total_faqs}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-green-100 text-green-600 rounded-lg"><FaCheckCircle size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Published FAQs</p>
+                            <p className="text-2xl font-bold">{faqAiData.published_faqs}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-amber-100 text-amber-600 rounded-lg"><FaSearch size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Total Suggestions</p>
+                            <p className="text-2xl font-bold">{faqAiData.total_suggestions}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4">
+                        <div className="p-3 bg-purple-100 text-purple-600 rounded-lg"><FaChartLine size={24} /></div>
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Merged Threads</p>
+                            <p className="text-2xl font-bold">{faqAiData.total_merged_threads}</p>
+                        </div>
+                    </Card>
+                </div>
+
+                <h3 className="text-lg font-bold mt-8 mb-4">Suggestion Breakdown</h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Card className="p-4 flex items-center space-x-4 border-l-4 border-amber-500">
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Pending</p>
+                            <p className="text-2xl font-bold text-amber-600">{faqAiData.pending_suggestions}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4 border-l-4 border-green-500">
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Approved</p>
+                            <p className="text-2xl font-bold text-green-600">{faqAiData.approved_suggestions}</p>
+                        </div>
+                    </Card>
+                    <Card className="p-4 flex items-center space-x-4 border-l-4 border-red-500">
+                        <div>
+                            <p className="text-sm text-gray-500 font-medium">Rejected</p>
+                            <p className="text-2xl font-bold text-red-600">{faqAiData.rejected_suggestions}</p>
                         </div>
                     </Card>
                 </div>
@@ -582,6 +780,8 @@ const Analytics: React.FC = () => {
                         { key: 'users', label: 'Students' },
                         { key: 'failures', label: `Test Failures${failureCount > 0 ? ` (${failureCount})` : ''}` },
                         { key: 'shop', label: 'Shop Performance' },
+                        { key: 'forums', label: 'Forum Analytics' },
+                        { key: 'faq-ai', label: 'FAQ AI Analytics' },
                     ] as const).map(tab => (
                         <button
                             key={tab.key}
@@ -604,6 +804,8 @@ const Analytics: React.FC = () => {
                     {activeTab === 'users' && renderUsersTable()}
                     {activeTab === 'failures' && renderFailuresTable()}
                     {activeTab === 'shop' && renderShopAnalytics()}
+                    {activeTab === 'forums' && renderForumAnalytics()}
+                    {activeTab === 'faq-ai' && renderFaqAiAnalytics()}
                 </div>
             </div>
         </MainLayout>

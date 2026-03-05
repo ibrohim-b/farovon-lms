@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 // Removed unused import Link
-import { Search, MessageSquare, Eye, ChevronRight, Lightbulb, Plus, X, Check, AlertCircle, Clock, Heart } from 'lucide-react';
+import { Search, MessageSquare, ChevronRight, Lightbulb, Plus, X, Check, AlertCircle, Clock, Heart, Bot, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import MainLayout from '../../components/layout/MainLayout';
 import '../../pages/forum/ForumThreadList.css';
@@ -81,7 +81,47 @@ const FaqPage: React.FC = () => {
     // View mode: 'ALL' (published) or 'MINE' (suggestions)
     const [viewMode, setViewMode] = useState<'ALL' | 'MINE'>('ALL');
 
+    // AI Search state
+    const [aiStatus, setAiStatus] = useState<'idle' | 'loading' | 'answered' | 'feedback_sent' | 'error'>('idle');
+    const [aiAnswer, setAiAnswer] = useState('');
+    const [aiSessionError, setAiSessionError] = useState('');
+    const [aiFeedbackMsg, setAiFeedbackMsg] = useState('');
+    const runAISearch = async (q: string) => {
+        console.log('runAISearch called with:', q);
+        if (!q.trim()) return;
+        setAiStatus('loading');
+        setAiSessionError('');
+        try {
+            const res = await api.post('/faq/ai-search', { question: q });
+            setAiAnswer(res.data.answer);
+            setAiStatus('answered');
+        } catch (error) {
+            console.error('AI Search failed', error);
+            setAiSessionError('Sorry, the AI service is currently unavailable. Please check your backend connection or try again later.');
+            setAiStatus('error');
+            setTimeout(() => {
+                if (aiStatus === 'error') setAiStatus('idle');
+            }, 5000);
+            runSearch(q);
+        }
+    };
 
+    const handleAIFeedback = async (resolved: boolean) => {
+        setAiStatus('loading');
+        try {
+            const res = await api.post('/faq/ai-feedback', {
+                question: query,
+                answer: aiAnswer,
+                resolved
+            });
+            setAiFeedbackMsg(res.data.message);
+            setAiStatus('feedback_sent');
+        } catch (error) {
+            console.error('Feedback failed', error);
+            setAiSessionError('Failed to record feedback.');
+            setAiStatus('answered');
+        }
+    };
 
     const fetchAll = useCallback(async () => {
         setLoading(true);
@@ -124,7 +164,9 @@ const FaqPage: React.FC = () => {
     }, [query]);
 
     useEffect(() => { fetchAll(); }, [fetchAll]);
-    useEffect(() => { fetchSuggestions(); }, [suggTab, fetchSuggestions]);
+    useEffect(() => {
+        if (viewMode === 'MINE') fetchSuggestions();
+    }, [suggTab, fetchSuggestions, viewMode]);
 
     const submitSuggestion = async () => {
         if (!suggestTitle.trim() || !suggestBody.trim()) return;
@@ -215,13 +257,21 @@ const FaqPage: React.FC = () => {
                         <div className="faq-view-toggle">
                             <button
                                 className={`toggle-btn ${viewMode === 'ALL' ? 'active' : ''}`}
-                                onClick={() => setViewMode('ALL')}
+                                onClick={() => {
+                                    setViewMode('ALL');
+                                    setQuery('');
+                                    setExpandedFaqId(null);
+                                }}
                             >
                                 All FAQs
                             </button>
                             <button
                                 className={`toggle-btn ${viewMode === 'MINE' ? 'active' : ''}`}
-                                onClick={() => setViewMode('MINE')}
+                                onClick={() => {
+                                    setViewMode('MINE');
+                                    setQuery('');
+                                    setExpandedFaqId(null);
+                                }}
                             >
                                 My Contributions
                             </button>
@@ -230,19 +280,130 @@ const FaqPage: React.FC = () => {
                             <Plus size={16} /> Suggest a Question
                         </button>
                     </div>
+                </div>                {/* Search */}
+                <div className="forum-search-bar-container" style={{ maxWidth: '700px', margin: '0 auto 24px', position: 'relative' }}>
+                    <div className="forum-search-bar" style={{ position: 'relative', margin: 0 }}>
+                        <Search size={16} className="search-icon" />
+                        <input
+                            id="faq-search-input"
+                            type="text"
+                            placeholder="Ask the AI a question, or search topics..."
+                            value={query}
+                            onChange={e => setQuery(e.target.value)}
+                            onKeyDown={e => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    runAISearch(query);
+                                }
+                            }}
+                            style={{ paddingRight: '120px', maxWidth: 'none', width: '100%' }}
+                        />
+                        <button
+                            className="btn-primary-action"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (!query.trim()) {
+                                    document.getElementById('faq-search-input')?.focus();
+                                    return;
+                                }
+                                runAISearch(query);
+                            }}
+                            style={{
+                                position: 'absolute',
+                                right: '6px',
+                                top: '6px',
+                                bottom: '6px',
+                                padding: '0 16px',
+                                borderRadius: '18px',
+                                height: 'auto',
+                                background: query.trim() ? 'linear-gradient(135deg, #6366f1, #8b5cf6)' : 'linear-gradient(135deg, #94a3b8, #cbd5e1)',
+                                border: 'none',
+                                color: 'white',
+                                opacity: 1,
+                                cursor: 'pointer',
+                                transition: 'all 0.2s',
+                                boxShadow: query.trim() ? '0 4px 12px rgba(99, 102, 241, 0.3)' : 'none',
+                                zIndex: 100,
+                                pointerEvents: 'auto'
+                            }}
+                            id="ask-ai-submit-btn"
+                            disabled={aiStatus === 'loading'}
+                        >
+                            {aiStatus === 'loading' ? (
+                                <div className="spinner" style={{ width: 14, height: 14, borderLeftColor: 'white' }} />
+                            ) : (
+                                <Bot size={16} />
+                            )}
+                            <span style={{ marginLeft: 6, fontWeight: 700 }}>Ask AI</span>
+                        </button>
+                    </div>
                 </div>
 
-                {/* Search */}
-                <div className="forum-search-bar">
-                    <Search size={16} className="search-icon" />
-                    <input
-                        id="faq-search-input"
-                        type="text"
-                        placeholder="Search questions and topics…"
-                        value={query}
-                        onChange={e => setQuery(e.target.value)}
-                    />
-                </div>
+                {/* AI Answer Panel */}
+                {aiStatus !== 'idle' && (
+                    <div className="ai-answer-panel mx-auto" style={{ maxWidth: '800px' }}>
+                        {aiStatus === 'loading' ? (
+                            <div className="ai-skeleton">
+                                <div className="ai-panel-header">
+                                    <div className="ai-bot-icon" style={{ background: '#e2e8f0', boxShadow: 'none' }}></div>
+                                    <div className="ai-panel-title">
+                                        <div style={{ height: '16px', width: '120px', background: '#e2e8f0', borderRadius: '4px', marginBottom: '6px' }} />
+                                        <div style={{ height: '12px', width: '200px', background: '#e2e8f0', borderRadius: '4px' }} />
+                                    </div>
+                                </div>
+                                <div className="ai-answer-body" style={{ background: 'white' }}>
+                                    <div className="ai-skel-line" />
+                                    <div className="ai-skel-line" />
+                                    <div className="ai-skel-line" />
+                                </div>
+                            </div>
+                        ) : aiStatus === 'answered' ? (
+                            <>
+                                <div className="ai-panel-header">
+                                    <div className="ai-bot-icon"><Bot size={20} /></div>
+                                    <div className="ai-panel-title">
+                                        <h3>AI Support Assistant</h3>
+                                        <p>I searched the Knowledge Base for you</p>
+                                    </div>
+                                    <button onClick={() => setAiStatus('idle')} className="icon-btn" style={{ marginLeft: 'auto' }}><X size={16} /></button>
+                                </div>
+                                <div className="ai-answer-body">
+                                    <div dangerouslySetInnerHTML={{ __html: aiAnswer.replace(/\n/g, '<br />').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />
+                                </div>
+                                <div className="ai-feedback-section">
+                                    <p>Did this resolve your issue?</p>
+                                    <div className="ai-feedback-actions">
+                                        <button className="ai-btn resolved" onClick={() => handleAIFeedback(true)}>
+                                            <ThumbsUp size={16} /> Yes, resolved
+                                        </button>
+                                        <button className="ai-btn unresolved" onClick={() => handleAIFeedback(false)}>
+                                            <ThumbsDown size={16} /> No, I need human help
+                                        </button>
+                                    </div>
+                                    {aiSessionError && <p style={{ color: 'var(--f-danger)', fontSize: '13px', marginTop: '8px' }}>{aiSessionError}</p>}
+                                </div>
+                            </>
+                        ) : aiStatus === 'feedback_sent' ? (
+                            <div className="ai-success-msg">
+                                <div className="check-icon"><Check size={24} /></div>
+                                <h4>{aiFeedbackMsg}</h4>
+                                <button className="btn-ghost" onClick={() => { setAiStatus('idle'); setQuery(''); runSearch(''); }} style={{ marginTop: '8px' }}>
+                                    Ask another question
+                                </button>
+                            </div>
+                        ) : aiStatus === 'error' ? (
+                            <div className="ai-success-msg" style={{ borderColor: 'var(--f-danger-soft)' }}>
+                                <div className="check-icon" style={{ background: 'var(--f-danger)' }}><AlertCircle size={24} /></div>
+                                <h4 style={{ color: 'var(--f-danger)' }}>AI Service Unavailable</h4>
+                                <p>{aiSessionError}</p>
+                                <button className="btn-ghost" onClick={() => setAiStatus('idle')} style={{ marginTop: '12px' }}>
+                                    Dismiss
+                                </button>
+                            </div>
+                        ) : null}
+                    </div>
+                )}
 
                 {/* Content layout */}
                 <div className="forum-content-layout">
@@ -368,7 +529,7 @@ const FaqPage: React.FC = () => {
                                                             )}
                                                             <div className="faq-entry-meta">
                                                                 <span><MessageSquare size={12} /> {entry.answers?.length || 0} answer{(entry.answers?.length || 0) !== 1 ? 's' : ''}</span>
-                                                                <span><Eye size={12} /> {entry.view_count} views</span>
+                                                                <span><Heart size={12} /> {entry.answers?.reduce((acc, a) => acc + (a.like_count || 0), 0) || 0} likes</span>
                                                                 <span>Updated {relativeTime(entry.updated_at)}</span>
                                                             </div>
                                                         </div>

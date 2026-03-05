@@ -165,3 +165,58 @@ def get_quiz_failures(db: Session = Depends(get_db)):
     # Sort: most attempts first, then by score ascending
     result.sort(key=lambda x: (-x["attempts"], x["best_score"]))
     return result
+
+@router.get("/forums", dependencies=[Depends(require_role(ANALYTICS_ROLES))])
+def get_forum_analytics(db: Session = Depends(get_db)):
+    from backend.models import Forum, ForumThread, ForumReply
+    
+    total_forums = db.query(Forum).count()
+    total_threads = db.query(ForumThread).count()
+    total_replies = db.query(ForumReply).count()
+
+    forums = db.query(Forum).all()
+    forum_stats = []
+    for f in forums:
+        thread_count = db.query(ForumThread).filter(ForumThread.forum_id == f.id).count()
+        reply_count = db.query(ForumReply).join(ForumThread).filter(ForumThread.forum_id == f.id).count()
+        forum_stats.append({
+            "id": f.id,
+            "name": f.name,
+            "thread_count": thread_count,
+            "reply_count": reply_count
+        })
+        
+    forum_stats.sort(key=lambda x: x["thread_count"], reverse=True)
+
+    return {
+        "total_forums": total_forums,
+        "total_threads": total_threads,
+        "total_replies": total_replies,
+        "top_forums": forum_stats[:5], # Top 5 forums
+        "all_forums": forum_stats,
+    }
+
+@router.get("/faq-ai", dependencies=[Depends(require_role(ANALYTICS_ROLES))])
+def get_faq_ai_analytics(db: Session = Depends(get_db)):
+    from backend.models import FaqEntry, FaqSuggestion, FaqMergedThread
+    
+    total_faqs = db.query(FaqEntry).count()
+    published_faqs = db.query(FaqEntry).filter(FaqEntry.is_published.is_(True)).count()
+    
+    total_suggestions = db.query(FaqSuggestion).count()
+    pending_suggestions = db.query(FaqSuggestion).filter(FaqSuggestion.status == "PENDING").count()
+    approved_suggestions = db.query(FaqSuggestion).filter(FaqSuggestion.status == "APPROVED").count()
+    rejected_suggestions = db.query(FaqSuggestion).filter(FaqSuggestion.status == "REJECTED").count()
+    
+    total_merged_threads = db.query(FaqMergedThread).count()
+    
+    return {
+        "total_faqs": total_faqs,
+        "published_faqs": published_faqs,
+        "total_suggestions": total_suggestions,
+        "pending_suggestions": pending_suggestions,
+        "approved_suggestions": approved_suggestions,
+        "rejected_suggestions": rejected_suggestions,
+        "total_merged_threads": total_merged_threads,
+    }
+

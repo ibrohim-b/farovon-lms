@@ -297,7 +297,8 @@ def list_suggestions(
     if not is_reviewer:
         # Regular users only see their own submissions
         q = q.filter(FaqSuggestion.suggested_by == current_user.id)
-    elif status in ("PENDING", "APPROVED", "REJECTED"):
+    
+    if status in ("PENDING", "APPROVED", "REJECTED"):
         q = q.filter(FaqSuggestion.status == status)
     rows = q.order_by(FaqSuggestion.created_at.desc()).all()
     result = []
@@ -470,25 +471,36 @@ def search_faq(
     if not q or not q.strip():
         return []
     try:
-        rows = db.execute(  # type: ignore[attr-defined]
+        # Prepare a flexible AND search for keywords
+        tokens = [t.replace('"', '""') for t in q.strip().split() if len(t) > 1]
+        if not tokens:
+            safe_q = q.strip().replace('"', '""')
+        else:
+            # Join with space (default AND)
+            safe_q = " ".join(f'"{t}"' for t in tokens)
+
+        print(f"DEBUG: Standard search FTS5 query: {safe_q}")
+        
+        rows = db.execute(
             text("SELECT entry_id FROM faq_fts WHERE faq_fts MATCH :q ORDER BY rank LIMIT :lim OFFSET :off"),
-            {"q": q.strip(), "lim": limit, "off": offset},
+            {"q": safe_q, "lim": limit, "off": offset},
         ).fetchall()
         ids = [r[0] for r in rows]
-    except Exception:
+    except Exception as e:
+        print(f"DEBUG: Standard FTS5 search failed, using LIKE fallback: {e}")
         # FTS table empty or query syntax error — fall back to LIKE search
         pattern = f"%{q.strip()}%"
-        entries = (
+        entries_like = (
             db.query(FaqEntry)
             .filter(
                 FaqEntry.is_published.is_(True),
-                (FaqEntry.title.ilike(pattern) | FaqEntry.body.ilike(pattern) | FaqEntry.search_vector.ilike(pattern)),
+                (FaqEntry.title.ilike(pattern) | FaqEntry.body.ilike(pattern)),
             )
             .limit(limit)
             .offset(offset)
             .all()
         )
-        ids = [e.id for e in entries]
+        ids = [e.id for e in entries_like]
 
     entries = db.query(FaqEntry).filter(FaqEntry.id.in_(ids), FaqEntry.is_published.is_(True)).all()
     result = []
@@ -668,10 +680,112 @@ def mentor_leaderboard(
     )
     mentor_ids = [r.user_id for r in rows]
     users = {u.id: u for u in db.query(User).filter(User.id.in_(mentor_ids)).all()}
-    return [
-        {"mentor_id": r.user_id, "name": users.get(r.user_id, User(name="Unknown")).name, "faq_xp": r.total_xp}
-        for r in rows
+    result = []
+    for r in rows:
+        mentor = users.get(r.user_id)
+        result.append({
+            "mentor_id": r.user_id,
+            "name": mentor.name if mentor else "Unknown",
+            "faq_xp": int(r.total_xp)
+        })
+    return result
+
+
+# ── AI Knowledge Search & Auto-Ticketing ──────────────────────────────────────
+
+class AISearchRequest(BaseModel):
+    question: str
+
+
+class AIContextEntry(BaseModel):
+    id: int
+    title: str
+    body: str
+
+    class Config:
+        from_attributes = True
+
+
+class AISearchResponse(BaseModel):
+    answer: str
+    found: bool
+    context_entries: list[AIContextEntry]
+
+
+class AIFeedbackRequest(BaseModel):
+    question: str
+    answer: str
+    resolved: bool
+
+
+class AIFeedbackResponse(BaseModel):
+    thread_id: int
+    forum_id: int
+    status: str
+    message: str
+
+
+@router.post("/ai-search", response_model=AISearchResponse)
+def ai_search_endpoint(
+    body: AISearchRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    AI-powered FAQ search.
+    Uses SQLite FTS5 to retrieve relevant knowledge-base entries and synthesises
+    a helpful answer via the built-in mock LLM (no external API required).
+    """
+    if not body.question.strip():
+        raise HTTPException(status_code=422, detail="Question cannot be empty.")
+
+    result = faq_service.ai_search(db, body.question.strip())
+
+    context_out = [
+        AIContextEntry(id=e.id, title=e.title, body=e.body)
+        for e in result["context_entries"]
     ]
 
+    return AISearchResponse(
+        answer=result["answer"],
+        found=result["found"],
+        context_entries=context_out,
+    )
 
 
+@router.post("/ai-feedback", response_model=AIFeedbackResponse)
+def ai_feedback_endpoint(
+    body: AIFeedbackRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Records user feedback on the AI answer and creates a Forum thread.
+    - resolved=True  → thread is ARCHIVED in the 🤖 AI Support board.
+    - resolved=False → thread is OPEN so HR / Mentors can provide a human answer.
+    """
+    if not body.question.strip():
+        raise HTTPException(status_code=422, detail="Question cannot be empty.")
+
+    try:
+        thread = faq_service.create_ai_support_thread(
+            db=db,
+            question=body.question.strip(),
+            ai_answer=body.answer,
+            resolved=body.resolved,
+            author_id=current_user.id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to create support thread: {exc}")
+
+    if body.resolved:
+        msg = "Great! Your issue has been recorded as resolved. ✅"
+    else:
+        msg = "Got it! An open ticket has been created. Our team will follow up in the 🤖 AI Support forum."
+
+    return AIFeedbackResponse(
+        thread_id=thread.id,
+        forum_id=thread.forum_id,
+        status=thread.status.value,
+        message=msg,
+    )

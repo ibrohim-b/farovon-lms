@@ -5,11 +5,9 @@ Handles points economy, badge system, and Rewards Shop.
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from typing import List, Optional
+from typing import Optional
 from pydantic import BaseModel
 import datetime
-import hashlib
-import json
 
 from backend.database import get_db
 from backend.models import (
@@ -239,7 +237,7 @@ def get_shop(current_user: User = Depends(get_current_user), db: Session = Depen
     now = datetime.datetime.utcnow()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    items = db.query(ShopItem).filter(ShopItem.is_active == True).order_by(ShopItem.cost).all()
+    items = db.query(ShopItem).filter(ShopItem.is_active.is_(True)).order_by(ShopItem.cost).all()
     result = []
     for item in items:
         monthly_count = 0
@@ -293,7 +291,7 @@ def get_shop(current_user: User = Depends(get_current_user), db: Session = Depen
 
 @router.post("/shop/purchase/{item_id}")
 def purchase_item(item_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    item = db.query(ShopItem).filter(ShopItem.id == item_id, ShopItem.is_active == True).first()
+    item = db.query(ShopItem).filter(ShopItem.id == item_id, ShopItem.is_active.is_(True)).first()
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
 
@@ -551,11 +549,54 @@ def admin_get_shop_analytics(
     rejected_count = db.query(ShopPurchase).filter(ShopPurchase.status == "REJECTED").count()
     pending_count = db.query(ShopPurchase).filter(ShopPurchase.status == "PENDING").count()
     
-    total_spent = db.query(func.sum(ShopPurchase.cost)).filter(ShopPurchase.status == "APPROVED").scalar() or 0
+    # Calculate total spent safely
+    total_spent_raw = db.query(func.sum(ShopPurchase.cost)).filter(ShopPurchase.status == "APPROVED").scalar()
+    total_spent = int(total_spent_raw) if total_spent_raw is not None else 0
     
+    # Get top purchased items (approved)
+    # Join with ShopItem to get names directly in query if possible, but item_id is String in Purchase
+    item_stats = db.query(
+        ShopPurchase.item_id,
+        func.count(ShopPurchase.id).label("count"),
+        func.sum(ShopPurchase.cost).label("revenue")
+    ).filter(ShopPurchase.status == "APPROVED").group_by(ShopPurchase.item_id).order_by(func.count(ShopPurchase.id).desc()).limit(5).all()
+
+    top_items = []
+    for row in item_stats:
+        item_id_str, count, revenue = row
+        item = None
+        if item_id_str and item_id_str.isdigit():
+            item = db.query(ShopItem).filter(ShopItem.id == int(item_id_str)).first()
+        
+        top_items.append({
+            "name": item.name if item else f"Item #{item_id_str}",
+            "count": count,
+            "revenue": int(revenue) if revenue is not None else 0
+        })
+
+    # Recent Purchase History
+    recent_purchases = db.query(ShopPurchase).order_by(ShopPurchase.created_at.desc()).limit(15).all()
+    history = []
+    for p in recent_purchases:
+        u = db.query(User).filter(User.id == p.user_id).first()
+        item = None
+        if p.item_id and p.item_id.isdigit():
+            item = db.query(ShopItem).filter(ShopItem.id == int(p.item_id)).first()
+            
+        history.append({
+            "id": p.id,
+            "user_name": u.name if u else "Unknown User",
+            "item_name": item.name if item else f"Item #{p.item_id}",
+            "cost": p.cost,
+            "status": p.status,
+            "created_at": p.created_at.isoformat()
+        })
+
     return {
-        "approved": approved_count,
-        "rejected": rejected_count,
-        "pending": pending_count,
-        "total_points_spent": total_spent
+        "total_approved": approved_count,
+        "total_rejected": rejected_count,
+        "total_pending": pending_count,
+        "total_points_spent": total_spent,
+        "top_items": top_items,
+        "history": history
     }
